@@ -1,8 +1,39 @@
 # Progress
 
-## Next: Phase 3 (web app foundation)
+## Next: Phase 4 (admin access control and admin panel)
 
-next-intl `/en` + `/hi`, auth pages (login, register, forgot/reset, verify-email) calling the Phase 2 API, middleware-protected dashboard with silent refresh, onboarding flow, settings (profile + avatar, password, linked Google, sessions, privacy, delete account).
+Roles/permissions/admin profiles/invites/audit log tables, `@RequirePermissions()` + exam scopes, invite → set password → mandatory TOTP 2FA, admin login, audit interceptor; admin app with login/2FA, permission-aware sidebar, admins, roles, users, activity log.
+
+## Phase 3: Web app foundation (done)
+
+**i18n:** next-intl 4 with `/en` and `/hi` (always prefixed), `i18n/{routing,request,navigation}.ts`, typed messages (`global.d.ts`), `messages/{en,hi}.json` (key parity enforced by a test), language switcher, `hreflang` via `Link` headers and `alternates` metadata, `lang="hi-IN"/"en-IN"`. Inter + Noto Sans Devanagari via `next/font` (downloaded at build, self-hosted).
+
+**Routing:** `(marketing)` home placeholder, `(auth)` login / register / forgot-password / reset-password / verify-email, `(dashboard)` dashboard / profile / settings, plus `/onboarding` and `/refresh`. `[locale]/error.tsx` and `not-found.tsx`.
+
+**Auth in the browser:**
+
+- `proxy.ts` (Next 16's renamed middleware): locale routing, `?ref=CODE` → `ref_code` cookie (30 days), optimistic redirects (`lib/route-access.ts`): protected page without access cookie → `/refresh` if the API's new `has_session` hint cookie exists, else `/login?next=…`; signed-in users skip login/register.
+- API change: `has_session` hint cookie (path `/`, not a credential) set/cleared with the auth cookies — the proxy can't see the path-scoped refresh cookie.
+- `lib/api/client.ts`: `fetch` with credentials, one shared silent refresh on 401 (handles `REFRESH_RACE`), retry once, redirect to login when the session is gone.
+- `lib/api/server.ts`: Server Components forward cookies + `x-request-id`; `getMe()` deduped per render; 5 s timeout on server-side API calls.
+- Forms: react-hook-form + the shared Zod schemas; API field errors map onto inputs; translated per-field messages (`Validation.*`) instead of Zod's English text.
+
+**Pages:** register (Google button, referral prefill from `?ref=` or cookie), login (`?next=` + Google errors), forgot/reset, verify-email (single-use guard), onboarding (target exams, language → switches UI locale, district), dashboard shell (sidebar, mobile sheet, user menu, language switcher), dashboard (verify banner + resend, completion widget, my exams), profile (avatar upload/remove, live username availability, profile fields), settings (exams, language, change/set password, connect/disconnect Google with result toast, sessions with device labels + revoke + sign out everywhere, privacy switches, delete account dialog).
+
+**UI package:** shadcn components added to `packages/ui` (input, label, checkbox, select, switch, avatar, dropdown-menu, separator, badge, progress, alert, alert-dialog, sonner, sheet, skeleton, radio-group, textarea, tooltip); `toast` re-exported from `@repo/ui/components/sonner`.
+
+**Tests:** 18 web unit tests (route decisions, `safeNext`, translation parity/placeholders, UA labels, API client refresh/dedupe/race/expiry). 3 Playwright e2e (local Chrome, no browser download): sign up → onboard → verify via Mailpit → edit profile → sign out → protected redirect → sign in back to `next`; forgot → reset via email → sign in; Hindi UI + language switch + referral prefill.
+
+**Verified in a browser:** register via referral link, onboarding switching to Hindi, verify banner disappearing after the emailed link, username availability (reserved/available), avatar upload, settings sections, sign out/in with Hindi error message, silent refresh page, mobile layout.
+
+**Bugs found while testing (fixed):** shared refresh promise was cleared on a timer (stale result reuse); blank `API_INTERNAL_URL=` was treated as set; relative times needed an explicit `now`; username status compared against the stale username; brand wrapped on mobile.
+
+**Notes**
+
+- Running `pnpm build` while `pnpm dev` runs rebuilds the API's `dist/` under the dev server; stop dev first (or build only what you need with `--filter`).
+- The Hindi copy is a first draft by Claude; have a native speaker review wording.
+- Home page exam list is ISR (5 min); the full marketing site is Phase 9.
+- Playwright e2e write to the dev database (unique emails per run).
 
 ## Phase 2: Users, profiles and authentication (done)
 

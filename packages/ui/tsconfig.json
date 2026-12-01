@@ -1,4 +1,11 @@
 {
   "extends": "@repo/config/tsconfig/react-library.json",
+  "compilerOptions": {
+    // Lets the shadcn CLI resolve the aliases in components.json. Apps resolve
+    // the same specifiers through this package's "exports".
+    "paths": {
+      "@repo/ui/*": ["./src/*"]
+    }
+  },
   "include": ["src"]
 }

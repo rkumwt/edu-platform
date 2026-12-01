@@ -44,6 +44,7 @@ describe("Auth flows (e2e)", () => {
     expect(setCookie.find((c) => c.startsWith("access_token="))).toMatch(/HttpOnly/i);
     expect(setCookie.find((c) => c.startsWith("refresh_token="))).toMatch(/Path=\/api\/v1\/auth/);
     expect(setCookie.join(";")).toMatch(/SameSite=Lax/i);
+    expect(setCookie.find((c) => c.startsWith("has_session=1"))).toMatch(/Path=\/;/);
 
     // verify with the link from the real email
     const token = await tokenFromEmail(email, "Verify");
@@ -70,7 +71,8 @@ describe("Auth flows (e2e)", () => {
     expect(cookieValue(refreshed.headers["set-cookie"], "access_token")).toBeTruthy();
     await a.get("/api/v1/me").expect(200);
 
-    await a.post("/api/v1/auth/logout").expect(204);
+    const out = await a.post("/api/v1/auth/logout").expect(204);
+    expect((out.headers["set-cookie"] as unknown as string[]).join(";")).toMatch(/has_session=;/);
     await a.post("/api/v1/auth/refresh").expect(401);
   });
 
