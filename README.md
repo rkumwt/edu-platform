@@ -1,0 +1,84 @@
+# RPSC Technical Exam Prep Platform
+
+Exam-preparation platform for Rajasthan technical government exams (RPSC Programmer, RPSC ACP, DoIT Informatics Assistant, and more later).
+
+## Layout
+
+```
+apps/
+  web/     Next.js public site, auth pages, user dashboard  → http://localhost:3000
+  admin/   Next.js admin panel (noindex)                    → http://localhost:3001
+  api/     NestJS API (/api/v1)                             → http://localhost:4000/api/v1/health
+packages/
+  ui/      shared shadcn/ui components + Tailwind v4 theme (consumed as TS source)
+  types/   shared Zod schemas, enums, permission keys (compiled to dist/)
+  config/  shared tsconfig, ESLint (flat config) and Prettier
+```
+
+## Prerequisites
+
+- Node.js **24** (`nvm use` reads `.nvmrc`). NestJS 12 tooling needs Node ≥ 22.22 / 24.15.
+- pnpm 9 (`corepack enable` picks the version pinned in `package.json`)
+- Docker Desktop
+
+## First-time setup
+
+```bash
+nvm use
+corepack enable
+pnpm install
+cp .env.example .env
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+cp apps/admin/.env.example apps/admin/.env.local
+docker compose up -d
+pnpm dev
+```
+
+## Dev infrastructure (`docker compose up -d`)
+
+| Service  | URL / port                                       |
+| -------- | ------------------------------------------------ |
+| Postgres | `localhost:5432` (user/pass/db from root `.env`) |
+| Redis    | `localhost:6379`                                 |
+| Mailpit  | UI http://localhost:8025, SMTP `localhost:1025`  |
+
+## File storage
+
+There is no storage container. The API uses a storage adapter (`apps/api/src/storage/`):
+
+- `STORAGE_DRIVER=local` (default): files are written to `apps/api/storage/` (gitignored). Private files are served through signed, expiring links: `/api/v1/files/<key>?exp=…&sig=…`.
+- `STORAGE_DRIVER=s3`: AWS S3, or any S3-compatible server (set `S3_ENDPOINT`). Browsers get S3 presigned URLs.
+
+Feature code only injects the interface, so switching drivers is a config change:
+
+```ts
+constructor(@Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter) {}
+
+await this.storage.put("avatars/u1/x.webp", buffer, { contentType: "image/webp" });
+const url = await this.storage.getSignedUrl("avatars/u1/x.webp");
+```
+
+Moving existing files from disk to S3 later: `aws s3 sync apps/api/storage s3://<bucket> --exclude "*.meta.json"` (the keys stay the same).
+
+## Scripts (run from the repo root)
+
+| Command                            | What it does                           |
+| ---------------------------------- | -------------------------------------- |
+| `pnpm dev`                         | Start web, admin and api in watch mode |
+| `pnpm build`                       | Build everything (Turbo, cached)       |
+| `pnpm lint`                        | ESLint in every package                |
+| `pnpm typecheck`                   | `tsc --noEmit` in every package        |
+| `pnpm test`                        | Unit tests (Vitest)                    |
+| `pnpm --filter @repo/api test:e2e` | API e2e tests                          |
+| `pnpm format`                      | Prettier                               |
+
+## Adding a shadcn/ui component
+
+Run the shadcn CLI inside `packages/ui` so components land in the shared package:
+
+```bash
+cd packages/ui && pnpm dlx shadcn@latest add dialog
+```
+
+Then import it in an app: `import { Dialog } from "@repo/ui/components/dialog"`. Generated files may use `@/` style imports; change them to relative imports (`../lib/utils`), as in `button.tsx`.
