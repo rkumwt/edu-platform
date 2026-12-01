@@ -1,0 +1,73 @@
+import { validateEnv } from "./env.schema.js";
+
+const base = {
+  DATABASE_URL: "postgresql://u:p@localhost:5432/db",
+  STORAGE_SIGNING_SECRET: "s".repeat(32),
+};
+
+describe("validateEnv", () => {
+  it("applies defaults", () => {
+    const env = validateEnv(base);
+    expect(env.API_PORT).toBe(4000);
+    expect(env.NODE_ENV).toBe("development");
+    expect(env.CORS_ORIGINS).toEqual(["http://localhost:3000", "http://localhost:3001"]);
+    expect(env.STORAGE_DRIVER).toBe("local");
+    expect(env.SMTP_SECURE).toBe(false);
+  });
+
+  it("requires DATABASE_URL and rejects non-postgres URLs", () => {
+    expect(() => validateEnv({ ...base, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/);
+    expect(() => validateEnv({ ...base, DATABASE_URL: "mysql://x@y/z" })).toThrow(/DATABASE_URL/);
+  });
+
+  it("coerces numbers and splits CORS origins", () => {
+    const env = validateEnv({
+      ...base,
+      API_PORT: "5000",
+      CORS_ORIGINS: "https://a.com, https://b.com",
+    });
+    expect(env.API_PORT).toBe(5000);
+    expect(env.CORS_ORIGINS).toEqual(["https://a.com", "https://b.com"]);
+  });
+
+  it("treats blank values as unset", () => {
+    const env = validateEnv({ ...base, S3_ENDPOINT: "", API_PORT: " ", SMTP_USER: "" });
+    expect(env.S3_ENDPOINT).toBeUndefined();
+    expect(env.API_PORT).toBe(4000);
+  });
+
+  it("requires a long signing secret for local storage", () => {
+    expect(() => validateEnv({ ...base, STORAGE_SIGNING_SECRET: "short" })).toThrow(
+      /STORAGE_SIGNING_SECRET/,
+    );
+  });
+
+  it("requires S3_BUCKET for s3 storage, and no local secret", () => {
+    expect(() => validateEnv({ DATABASE_URL: base.DATABASE_URL, STORAGE_DRIVER: "s3" })).toThrow(
+      /S3_BUCKET/,
+    );
+    const env = validateEnv({
+      DATABASE_URL: base.DATABASE_URL,
+      STORAGE_DRIVER: "s3",
+      S3_BUCKET: "b",
+    });
+    expect(env.STORAGE_DRIVER).toBe("s3");
+  });
+
+  it("requires paired credentials", () => {
+    expect(() => validateEnv({ ...base, SMTP_USER: "u" })).toThrow(/SMTP_PASS/);
+    expect(() => validateEnv({ ...base, S3_ACCESS_KEY_ID: "k" })).toThrow(/S3_SECRET_ACCESS_KEY/);
+  });
+
+  it("lists every field-level problem at once", () => {
+    try {
+      validateEnv({ API_PORT: "abc", REDIS_URL: "http://nope" });
+      expect.unreachable();
+    } catch (err) {
+      const msg = (err as Error).message;
+      expect(msg).toMatch(/API_PORT/);
+      expect(msg).toMatch(/DATABASE_URL/);
+      expect(msg).toMatch(/REDIS_URL/);
+    }
+  });
+});

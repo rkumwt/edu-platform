@@ -1,11 +1,28 @@
 import { Global, Logger, Module } from "@nestjs/common";
 import { S3Client } from "@aws-sdk/client-s3";
+import { AppConfigService } from "../config/app-config.service.js";
+import { type Env } from "../config/env.schema.js";
 import { LocalDiskStorageAdapter } from "./adapters/local-disk.adapter.js";
 import { S3StorageAdapter } from "./adapters/s3.adapter.js";
 import { FilesController } from "./files.controller.js";
-import { loadStorageEnv, type StorageEnv } from "./storage.config.js";
 import { STORAGE_ADAPTER, type StorageAdapter } from "./storage.types.js";
 
+type StorageEnv = Pick<
+  Env,
+  | "STORAGE_DRIVER"
+  | "STORAGE_SIGNED_URL_TTL_SEC"
+  | "STORAGE_LOCAL_DIR"
+  | "STORAGE_PUBLIC_BASE_URL"
+  | "STORAGE_SIGNING_SECRET"
+  | "S3_BUCKET"
+  | "S3_REGION"
+  | "S3_ENDPOINT"
+  | "S3_FORCE_PATH_STYLE"
+  | "S3_ACCESS_KEY_ID"
+  | "S3_SECRET_ACCESS_KEY"
+>;
+
+/** Picks the driver. Env is already validated (see env.schema.ts). */
 export function createStorageAdapter(env: StorageEnv): StorageAdapter {
   if (env.STORAGE_DRIVER === "s3") {
     const client = new S3Client({
@@ -42,8 +59,23 @@ export function createStorageAdapter(env: StorageEnv): StorageAdapter {
   providers: [
     {
       provide: STORAGE_ADAPTER,
-      useFactory: (): StorageAdapter => {
-        const adapter = createStorageAdapter(loadStorageEnv());
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService): StorageAdapter => {
+        const keys = [
+          "STORAGE_DRIVER",
+          "STORAGE_SIGNED_URL_TTL_SEC",
+          "STORAGE_LOCAL_DIR",
+          "STORAGE_PUBLIC_BASE_URL",
+          "STORAGE_SIGNING_SECRET",
+          "S3_BUCKET",
+          "S3_REGION",
+          "S3_ENDPOINT",
+          "S3_FORCE_PATH_STYLE",
+          "S3_ACCESS_KEY_ID",
+          "S3_SECRET_ACCESS_KEY",
+        ] as const satisfies readonly (keyof StorageEnv)[];
+        const env = Object.fromEntries(keys.map((k) => [k, config.get(k)])) as StorageEnv;
+        const adapter = createStorageAdapter(env);
         new Logger("StorageModule").log(`Storage driver: ${adapter.driver}`);
         return adapter;
       },

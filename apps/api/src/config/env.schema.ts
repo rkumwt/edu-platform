@@ -1,0 +1,107 @@
+import { z } from "zod";
+import { STORAGE_DRIVERS } from "../storage/storage.types.js";
+
+const bool = (fallback: "true" | "false") =>
+  z
+    .enum(["true", "false"])
+    .default(fallback)
+    .transform((v) => v === "true");
+
+const csv = z.string().transform((s) =>
+  s
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean),
+);
+
+/**
+ * Single source of truth for every env var the API reads. The app refuses to
+ * start if anything is missing or malformed. All field-level problems are
+ * listed together; cross-field rules (superRefine below) run once the fields
+ * themselves are valid. Keep apps/api/.env.example in sync with this file.
+ */
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    CORS_ORIGINS: csv.default(["http://localhost:3000", "http://localhost:3001"]),
+    LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+
+    // Rate limiting (global default; routes can override with @Throttle)
+    THROTTLE_TTL_SEC: z.coerce.number().int().positive().default(60),
+    THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
+
+    // Database
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+
+    // Redis (cache + BullMQ queues)
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }).default("redis://localhost:6379"),
+
+    // Mail (Mailpit in dev: localhost:1025, no auth)
+    SMTP_HOST: z.string().default("localhost"),
+    SMTP_PORT: z.coerce.number().int().positive().default(1025),
+    SMTP_SECURE: bool("false"),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+    MAIL_FROM: z.string().default("RPSC Exam Prep <no-reply@localhost>"),
+
+    // File storage
+    STORAGE_DRIVER: z.enum(STORAGE_DRIVERS).default("local"),
+    STORAGE_SIGNED_URL_TTL_SEC: z.coerce.number().int().positive().default(900),
+    STORAGE_LOCAL_DIR: z.string().default("./storage"),
+    STORAGE_PUBLIC_BASE_URL: z.url().default("http://localhost:4000/api/v1"),
+    STORAGE_SIGNING_SECRET: z.string().optional(),
+    S3_BUCKET: z.string().optional(),
+    S3_REGION: z.string().default("ap-south-1"),
+    S3_ENDPOINT: z.url().optional(),
+    S3_FORCE_PATH_STYLE: bool("false"),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (env.STORAGE_DRIVER === "local" && (env.STORAGE_SIGNING_SECRET?.length ?? 0) < 32) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["STORAGE_SIGNING_SECRET"],
+        message: "must be at least 32 characters when STORAGE_DRIVER=local",
+      });
+    }
+    if (env.STORAGE_DRIVER === "s3" && !env.S3_BUCKET) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["S3_BUCKET"],
+        message: "required when STORAGE_DRIVER=s3",
+      });
+    }
+    if (Boolean(env.S3_ACCESS_KEY_ID) !== Boolean(env.S3_SECRET_ACCESS_KEY)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["S3_SECRET_ACCESS_KEY"],
+        message: "S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be set together",
+      });
+    }
+    if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASS)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["SMTP_PASS"],
+        message: "SMTP_USER and SMTP_PASS must be set together",
+      });
+    }
+  });
+
+export type Env = z.infer<typeof envSchema>;
+
+/**
+ * Parses raw env. Blank values (`KEY=` lines in .env) count as "not set",
+ * so defaults apply instead of failing URL/enum checks.
+ */
+export function validateEnv(raw: Record<string, unknown>): Env {
+  const cleaned = Object.fromEntries(
+    Object.entries(raw).filter(([, v]) => !(typeof v === "string" && v.trim() === "")),
+  );
+  const result = envSchema.safeParse(cleaned);
+  if (!result.success) {
+    throw new Error(`Invalid environment configuration:\n${z.prettifyError(result.error)}`);
+  }
+  return result.data;
+}
