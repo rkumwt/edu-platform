@@ -1,25 +1,22 @@
 import { type INestApplication } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
+import { healthResponseSchema } from "@repo/types";
 import request from "supertest";
-import { AppModule } from "../src/app.module.js";
-import { configureApp } from "../src/app.setup.js";
+import { createTestApp } from "./create-app.js";
 
 describe("Health (e2e)", () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it("GET /api/v1/health", async () => {
+  it("GET /api/v1/health reports database and Redis up", async () => {
     const res = await request(app.getHttpServer()).get("/api/v1/health").expect(200);
-    expect(res.body.status).toBe("ok");
+    const data = healthResponseSchema.parse(res.body.data);
+    expect(data).toMatchObject({ status: "ok", checks: { database: "up", redis: "up" } });
   });
 });
