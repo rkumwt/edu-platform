@@ -15,6 +15,23 @@ export interface StorageAdapter {
   delete(key: string): Promise<void>;
   /** Time-limited URL a browser can fetch directly (private files). */
   getSignedUrl(key: string, options?: SignedUrlOptions): Promise<string>;
+  /**
+   * Permanent, unsigned URL. Only for keys under `public/` (avatars, OG
+   * images); throws for anything else so private files can't leak by mistake.
+   */
+  getPublicUrl(key: string): string;
+}
+
+/** Keys under this prefix are world-readable. Everything else is private. */
+export const PUBLIC_PREFIX = "public/";
+
+export function isPublicKey(key: string): boolean {
+  return key.startsWith(PUBLIC_PREFIX);
+}
+
+export function assertPublicKey(key: string): void {
+  assertValidKey(key);
+  if (!isPublicKey(key)) throw new InvalidStorageKeyError(`${key} (not under ${PUBLIC_PREFIX})`);
 }
 
 export const STORAGE_DRIVERS = ["local", "s3"] as const;

@@ -16,7 +16,12 @@ function setup() {
     credentials: { accessKeyId: "AKIATEST", secretAccessKey: "secret" },
   });
   const send = vi.spyOn(client, "send");
-  const storage = new S3StorageAdapter({ bucket: "edu-test", defaultTtlSec: 120, client });
+  const storage = new S3StorageAdapter({
+    bucket: "edu-test",
+    region: "ap-south-1",
+    defaultTtlSec: 120,
+    client,
+  });
   return { client, send, storage };
 }
 
@@ -94,6 +99,30 @@ describe("S3StorageAdapter", () => {
     const { send, storage } = setup();
     await expect(storage.put("../x", Buffer.from(""))).rejects.toThrow("Invalid storage key");
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("S3StorageAdapter public URLs", () => {
+  it("uses the bucket URL by default and a CDN base when set", () => {
+    const { client } = setup();
+    const plain = new S3StorageAdapter({
+      bucket: "b",
+      region: "ap-south-1",
+      defaultTtlSec: 1,
+      client,
+    });
+    expect(plain.getPublicUrl("public/a b.webp")).toBe(
+      "https://b.s3.ap-south-1.amazonaws.com/public/a%20b.webp",
+    );
+    const cdn = new S3StorageAdapter({
+      bucket: "b",
+      region: "ap-south-1",
+      defaultTtlSec: 1,
+      client,
+      publicBaseUrl: "https://cdn.example.com/",
+    });
+    expect(cdn.getPublicUrl("public/x.webp")).toBe("https://cdn.example.com/public/x.webp");
+    expect(() => cdn.getPublicUrl("private/x.pdf")).toThrow("not under public/");
   });
 });
 

@@ -10,6 +10,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
+  assertPublicKey,
   assertValidKey,
   DEFAULT_CONTENT_TYPE,
   type PutOptions,
@@ -22,8 +23,15 @@ import {
 
 export interface S3AdapterOptions {
   bucket: string;
+  region: string;
   defaultTtlSec: number;
   client: S3Client;
+  /**
+   * Base URL for public/* objects, e.g. a CloudFront domain. Defaults to the
+   * virtual-hosted bucket URL. The bucket policy must allow public GET on
+   * public/* only.
+   */
+  publicBaseUrl?: string;
 }
 
 /**
@@ -100,6 +108,14 @@ export class S3StorageAdapter implements StorageAdapter {
     return getSignedUrl(this.options.client, command, {
       expiresIn: options.expiresInSec ?? this.options.defaultTtlSec,
     });
+  }
+
+  getPublicUrl(key: string): string {
+    assertPublicKey(key);
+    const base =
+      this.options.publicBaseUrl ??
+      `https://${this.options.bucket}.s3.${this.options.region}.amazonaws.com`;
+    return `${base.replace(/\/$/, "")}/${key.split("/").map(encodeURIComponent).join("/")}`;
   }
 
   private mapNotFound(err: unknown, key: string): unknown {

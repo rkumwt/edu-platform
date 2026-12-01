@@ -3,6 +3,7 @@ import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile, rename } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import {
+  assertPublicKey,
   assertValidKey,
   DEFAULT_CONTENT_TYPE,
   InvalidStorageKeyError,
@@ -90,8 +91,18 @@ export class LocalDiskStorageAdapter implements StorageAdapter {
     const params = new URLSearchParams({ exp: String(exp) });
     if (options.downloadAs) params.set("dl", options.downloadAs);
     params.set("sig", this.sign(key, exp, options.downloadAs));
+    return `${this.fileUrl(key)}?${params}`;
+  }
+
+  /** Served without a signature by FilesController because the key is under public/. */
+  getPublicUrl(key: string): string {
+    assertPublicKey(key);
+    return this.fileUrl(key);
+  }
+
+  private fileUrl(key: string): string {
     const encodedKey = key.split("/").map(encodeURIComponent).join("/");
-    return `${this.options.publicBaseUrl.replace(/\/$/, "")}/files/${encodedKey}?${params}`;
+    return `${this.options.publicBaseUrl.replace(/\/$/, "")}/files/${encodedKey}`;
   }
 
   /** Returns true if the signature is valid and not expired. */
