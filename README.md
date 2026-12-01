@@ -33,6 +33,7 @@ cp apps/web/.env.example apps/web/.env.local
 cp apps/admin/.env.example apps/admin/.env.local
 docker compose up -d
 pnpm --filter @repo/api db:deploy   # apply database migrations
+pnpm --filter @repo/api db:seed     # exams, reserved usernames
 pnpm dev
 ```
 
@@ -94,6 +95,15 @@ Moving existing files from disk to S3 later: `aws s3 sync apps/api/storage s3://
 **Migration rules:** one migration per schema change; always review the SQL; never edit an applied migration (add a new one); never use `prisma db push`. The schema is split by domain in `apps/api/prisma/schema/*.prisma`.
 
 E2E tests (`test:e2e`) need `docker compose up -d`. They use a separate `edu_test` database (created and migrated automatically) and Redis DB 1, so they never touch dev data.
+
+## Google sign-in (optional)
+
+1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID → **Web application**.
+2. Authorized redirect URI: `http://localhost:4000/api/v1/auth/google/callback` (add the production one later).
+3. Put the client id, secret and that redirect URI in `apps/api/.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`).
+4. Start sign-in by navigating the browser (not fetch) to `http://localhost:4000/api/v1/auth/google?redirect=/en/dashboard&ref=CODE`.
+
+Without these, the Google routes return 503 and everything else works.
 
 ## Adding a shadcn/ui component
 

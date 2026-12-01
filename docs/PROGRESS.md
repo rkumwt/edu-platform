@@ -1,8 +1,45 @@
 # Progress
 
-## Next: Phase 2 (users, profiles and authentication)
+## Next: Phase 3 (web app foundation)
 
-User/profile/auth models in `user.prisma` + `auth.prisma`, `public_id` sequence via a `--create-only` migration, register/verify/login, Google OAuth with account linking, rotating refresh tokens in httpOnly cookies, sessions, password reset, profile APIs with avatar upload, exams seeder.
+next-intl `/en` + `/hi`, auth pages (login, register, forgot/reset, verify-email) calling the Phase 2 API, middleware-protected dashboard with silent refresh, onboarding flow, settings (profile + avatar, password, linked Google, sessions, privacy, delete account).
+
+## Phase 2: Users, profiles and authentication (done)
+
+**Schema** (migrations reviewed before applying):
+
+- `add_user_public_id_sequence` — hand-written (`--create-only`): `user_public_id_seq` starting at 100001.
+- `create_users_auth_and_exams` — `user.prisma` (users, user_profiles, user_target_exams, reserved_usernames), `auth.prisma` (oauth_accounts, refresh_tokens, verification_tokens), `exam.prisma` (exams). `users.public_id` defaults to `'RPX-' || nextval(...)`.
+- `User` is soft-deletable (registered in `SOFT_DELETE_MODELS`).
+
+**Auth** (`src/auth/`):
+
+- Register (auto sign-in + verify email), login (constant-time for unknown emails), verify / resend, forgot / reset (reset also verifies the email and signs out everywhere), change password (signs out other devices), set password (Google-only accounts).
+- Access JWT (15 min, HS256) + opaque refresh token (30 days, SHA-256 hashed in DB), both httpOnly SameSite=Lax cookies; refresh cookie scoped to `/api/v1/auth`. Bearer header also accepted.
+- Sessions = refresh-token families. Rotation on every refresh; replaying a rotated token revokes the session (15 s grace window for two tabs refreshing at once). Every request checks the session is live, so logout / deactivation is immediate.
+- `GET /auth/sessions`, `DELETE /auth/sessions/:id`, `POST /auth/logout`, `POST /auth/logout-all`.
+- Global `JwtAuthGuard` (deny by default, `@Public()` to opt out), `@CurrentUser()` / `@OptionalUser()`.
+- Google OAuth (Passport): signed `state` (mode, referral code, redirect path, link user) + nonce cookie against login CSRF; same-site redirect paths only. Decision table: existing link → sign in; same verified email → link + sign in; else create. Unverified Google emails never link or create. Connect from settings (`?mode=link`) and disconnect (`DELETE /auth/google`, only with a password set).
+- Per-route rate limits on register/login/forgot/resend/etc.
+
+**Profiles** (`src/users/`): `GET /me`, `GET/PATCH /me/profile`, `POST /me/onboarding`, `PUT /me/target-exams`, `GET /me/username-availability`, `POST/DELETE /me/avatar` (sharp → 256 px WebP, metadata stripped, 5 MB / 40 MP limits), `DELETE /me` (soft delete, password or "DELETE" confirmation). Profile completion % (10 equal items). Default username and referral code generated at signup (`rajesh4821`, `RAJESH4K`).
+
+**Also:** `GET /exams` (public); seeders `exams` (3 exams) and `reserved-usernames`; bilingual (en/hi) verify and reset emails; storage adapter gained `getPublicUrl()` for `public/*` keys (local: unsigned `/files/public/...`, S3: bucket or `S3_PUBLIC_BASE_URL`); `TRUST_PROXY`, cookie-parser, `x-powered-by` off.
+
+**Tests:** 93 API unit tests (sessions/rotation branches, passwords, OAuth state, identifiers, avatar processing, profile completion, Prisma error parsing, env) + 44 e2e tests including register → verify → login → refresh → logout, refresh-token reuse detection, sessions, password reset/change, referral linking, Google sign-up / linking by verified email / CSRF / cancel / open-redirect / connect & disconnect, profile, username rules, avatar upload, account deletion. Google e2e uses a fake Passport strategy under the same name; emails are read back from Mailpit.
+
+**Verified live:** register → cookies → `/me` → refresh → logout against the dev DB; Hindi verify email in Mailpit; Google routes answer 503 until configured.
+
+**Decisions / notes**
+
+- Profile stores `avatar_key`, not `avatar_url`: URLs depend on the storage driver, so the API builds them.
+- `refresh_tokens` has `family_id`, `rotated_at`, `session_started_at` on top of the spec's columns (needed for rotation and reuse detection).
+- Login is allowed before email verification; features that need a verified email (payments) will check `emailVerified`.
+- Deleted accounts keep their email reserved (prevents referral abuse); re-registering returns `EMAIL_TAKEN`.
+- Districts: 41 (post-Dec-2024 list) in `@repo/types`, stored by slug — edit the list if the state changes it.
+- With the pg driver adapter, Prisma 7 unique-violation errors only name the index; `uniqueTarget()` derives the column from it.
+- Prisma 7 `migrate dev` does not run `generate`; run `pnpm db:generate` (Turbo also does it before build/dev/test).
+- e2e skip rate limits unless a test sends `x-e2e-throttle` (only possible with `NODE_ENV=test`).
 
 ## Phase 1: API foundation (done)
 
