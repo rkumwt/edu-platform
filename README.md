@@ -32,8 +32,12 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 cp apps/admin/.env.example apps/admin/.env.local
 docker compose up -d
+pnpm --filter @repo/api db:deploy   # apply database migrations
 pnpm dev
 ```
+
+- API: http://localhost:4000/api/v1/health · Swagger (dev only): http://localhost:4000/api/docs
+- Web: http://localhost:3000 · Admin: http://localhost:3001 · Mailpit: http://localhost:8025
 
 ## Dev infrastructure (`docker compose up -d`)
 
@@ -72,6 +76,24 @@ Moving existing files from disk to S3 later: `aws s3 sync apps/api/storage s3://
 | `pnpm test`                        | Unit tests (Vitest)                    |
 | `pnpm --filter @repo/api test:e2e` | API e2e tests                          |
 | `pnpm format`                      | Prettier                               |
+
+### API database and maintenance (run from the repo root, or drop `--filter @repo/api` inside `apps/api`)
+
+| Command                                                   | What it does                                                         |
+| --------------------------------------------------------- | -------------------------------------------------------------------- |
+| `pnpm --filter @repo/api db:migrate --name <name>`        | Create **and apply** a migration from schema changes (dev only)      |
+| `pnpm --filter @repo/api db:migrate:create --name <name>` | Create a migration without applying it (review it, or hand-edit SQL) |
+| `pnpm --filter @repo/api db:deploy`                       | Apply pending migrations (what production runs)                      |
+| `pnpm --filter @repo/api db:status`                       | Show which migrations are applied                                    |
+| `pnpm --filter @repo/api db:generate`                     | Regenerate the Prisma client                                         |
+| `pnpm --filter @repo/api db:studio`                       | Open Prisma Studio                                                   |
+| `pnpm --filter @repo/api db:seed`                         | Run seeders                                                          |
+| `pnpm --filter @repo/api cli mail:test you@example.com`   | Send a test email through the queue (lands in Mailpit)               |
+| `pnpm --filter @repo/api cli storage:test`                | Store a test file and print its signed URL                           |
+
+**Migration rules:** one migration per schema change; always review the SQL; never edit an applied migration (add a new one); never use `prisma db push`. The schema is split by domain in `apps/api/prisma/schema/*.prisma`.
+
+E2E tests (`test:e2e`) need `docker compose up -d`. They use a separate `edu_test` database (created and migrated automatically) and Redis DB 1, so they never touch dev data.
 
 ## Adding a shadcn/ui component
 
