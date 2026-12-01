@@ -1,0 +1,22 @@
+// Generator + datasource only. Models live in one file per domain next to
+// this one (system.prisma, user.prisma, auth.prisma, ...).
+//
+// Conventions:
+// - Models are PascalCase, fields camelCase; tables/columns are snake_case via @@map/@map.
+// - Primary keys: UUID v7 (time-ordered, so inserts stay index-friendly).
+// - Every table has created_at/updated_at; soft-deletable tables add deleted_at
+//   and must be listed in src/prisma/soft-delete.extension.ts.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  // The API compiles with NodeNext, which requires explicit .js import suffixes.
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
