@@ -1,13 +1,22 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { type Request } from "express";
+import { AuthCoreModule } from "./auth/auth-core.module.js";
+import { AuthModule } from "./auth/auth.module.js";
+import { JwtAuthGuard } from "./auth/jwt-auth.guard.js";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
 import { ResponseInterceptor } from "./common/interceptors/response.interceptor.js";
 import { LoggerModule } from "./common/logger/logger.module.js";
 import { ZodValidationPipe } from "./common/pipes/zod-validation.pipe.js";
 import { AppConfigService } from "./config/app-config.service.js";
 import { CoreModule } from "./core.module.js";
+import { ExamsModule } from "./exams/exams.module.js";
 import { HealthModule } from "./health/health.module.js";
+import { UsersModule } from "./users/users.module.js";
+
+/** e2e tests send this header in the one test that checks rate limiting. */
+export const E2E_THROTTLE_HEADER = "x-e2e-throttle";
 
 @Module({
   imports: [
@@ -21,14 +30,23 @@ import { HealthModule } from "./health/health.module.js";
         throttlers: [
           { ttl: config.get("THROTTLE_TTL_SEC") * 1000, limit: config.get("THROTTLE_LIMIT") },
         ],
+        // e2e suites log in many times per minute; only NODE_ENV=test can skip.
+        skipIf: (ctx) =>
+          config.isTest && !ctx.switchToHttp().getRequest<Request>().headers[E2E_THROTTLE_HEADER],
       }),
     }),
+    AuthCoreModule,
+    AuthModule,
+    UsersModule,
+    ExamsModule,
     HealthModule,
   ],
   providers: [
     // Registered as providers (not app.useGlobal*) so they get DI and also
-    // apply in e2e tests that build AppModule.
+    // apply in e2e tests that build AppModule. Guards run in this order:
+    // rate limit first, then authentication (deny by default; @Public opts out).
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_PIPE, useClass: ZodValidationPipe },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

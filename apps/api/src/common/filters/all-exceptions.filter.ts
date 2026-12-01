@@ -10,6 +10,7 @@ import { ThrottlerException } from "@nestjs/throttler";
 import { type ApiErrorBody, type ApiErrorCode } from "@repo/types";
 import { type Request, type Response } from "express";
 import { Prisma } from "../../generated/prisma/client.js";
+import { uniqueTarget } from "../../prisma/prisma-errors.js";
 
 const CODE_BY_STATUS: Record<number, ApiErrorCode> = {
   400: "BAD_REQUEST",
@@ -46,10 +47,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const err = normalize(exception);
     if (err.status >= 500) {
-      this.logger.error(
-        { err: exception, requestId: req.id },
-        `Unhandled error on ${req.method} ${req.url}`,
-      );
+      if (exception instanceof HttpException) {
+        // Thrown on purpose (e.g. 503 "not configured"): one line, no stack.
+        this.logger.warn(
+          { requestId: req.id, code: err.code },
+          `${err.status} on ${req.method} ${req.url}: ${err.message}`,
+        );
+      } else {
+        this.logger.error(
+          { err: exception, requestId: req.id },
+          `Unhandled error on ${req.method} ${req.url}`,
+        );
+      }
     }
 
     const body: ApiErrorBody = {
@@ -92,12 +101,12 @@ export function normalize(exception: unknown): Normalized {
   // Map the Prisma errors that are really client errors.
   if (exception instanceof Prisma.PrismaClientKnownRequestError) {
     if (exception.code === "P2002") {
-      const target = (exception.meta as { target?: unknown } | undefined)?.target;
+      const target = uniqueTarget(exception);
       return {
         status: 409,
         code: "CONFLICT",
         message: "A record with this value already exists",
-        details: target ? { fields: target } : undefined,
+        details: target && target !== "unknown" ? { fields: target.split(",") } : undefined,
       };
     }
     if (exception.code === "P2025") {
