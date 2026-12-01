@@ -94,7 +94,9 @@ Moving existing files from disk to S3 later: `aws s3 sync apps/api/storage s3://
 
 **Migration rules:** one migration per schema change; always review the SQL; never edit an applied migration (add a new one); never use `prisma db push`. The schema is split by domain in `apps/api/prisma/schema/*.prisma`.
 
-E2E tests (`test:e2e`) need `docker compose up -d`. They use a separate `edu_test` database (created and migrated automatically) and Redis DB 1, so they never touch dev data.
+Web tests: `pnpm --filter @repo/web test` (unit) and `pnpm --filter @repo/web test:e2e` (Playwright in your installed Google Chrome; starts the API and web dev servers if they aren't running).
+
+API e2e tests (`test:e2e`) need `docker compose up -d`. They use a separate `edu_test` database (created and migrated automatically) and Redis DB 1, so they never touch dev data.
 
 ## Google sign-in (optional)
 
