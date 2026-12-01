@@ -4,7 +4,17 @@ import tseslint from "typescript-eslint";
 
 /** Shared rules for every package. Formatting is left to Prettier. */
 export const baseConfig = tseslint.config(
-  { ignores: ["**/dist/**", "**/.next/**", "**/coverage/**", "**/.turbo/**", "**/next-env.d.ts"] },
+  {
+    ignores: [
+      "**/dist/**",
+      "**/dist-cli/**",
+      "**/.next/**",
+      "**/coverage/**",
+      "**/.turbo/**",
+      "**/next-env.d.ts",
+      "**/generated/**",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

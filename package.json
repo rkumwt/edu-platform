@@ -20,5 +20,8 @@
     "@repo/config": "workspace:*",
     "prettier": "^3.10.1",
     "turbo": "^2.11.13"
+  },
+  "scarfSettings": {
+    "enabled": false
   }
 }

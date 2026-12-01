@@ -1,18 +1,24 @@
-import "./load-env.js";
 import "reflect-metadata";
-import { Logger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
-import { configureApp } from "./app.setup.js";
+import { configureApp, setupSwagger } from "./app.setup.js";
+import { AppConfigService } from "./config/app-config.service.js";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // bufferLogs: hold startup logs until pino is ready, so every line has the same format.
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.useLogger(app.get(Logger));
   configureApp(app);
 
-  // Phase 1 replaces these raw env reads with a validated ConfigModule.
-  const port = Number(process.env.API_PORT ?? 4000);
+  const config = app.get(AppConfigService);
+  if (!config.isProduction) setupSwagger(app);
+
+  const port = config.get("API_PORT");
   await app.listen(port);
-  Logger.log(`API listening on http://localhost:${port}/api/v1`, "Bootstrap");
+  app.get(Logger).log(`API listening on http://localhost:${port}/api/v1`, "Bootstrap");
+  if (!config.isProduction)
+    app.get(Logger).log(`Swagger: http://localhost:${port}/api/docs`, "Bootstrap");
 }
 
 await bootstrap();

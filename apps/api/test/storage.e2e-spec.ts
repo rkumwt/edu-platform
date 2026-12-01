@@ -1,10 +1,8 @@
 import { rm } from "node:fs/promises";
 import { type INestApplication } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { AppModule } from "../src/app.module.js";
-import { configureApp } from "../src/app.setup.js";
 import { STORAGE_ADAPTER, type StorageAdapter } from "../src/storage/storage.types.js";
+import { createTestApp } from "./create-app.js";
 
 /** Signed URLs point at http://localhost:4000/api/v1/...; strip to a path for supertest. */
 const toPath = (url: string) => {
@@ -17,10 +15,7 @@ describe("Storage – local driver (e2e)", () => {
   let storage: StorageAdapter;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     storage = app.get(STORAGE_ADAPTER);
   });
 
@@ -46,11 +41,12 @@ describe("Storage – local driver (e2e)", () => {
     expect(res.headers["content-disposition"]).toContain('filename="Receipt 1.pdf"');
   });
 
-  it("rejects a tampered signature with 403", async () => {
+  it("rejects a tampered signature with 403 in the standard error format", async () => {
     const url = await storage.getSignedUrl("e2e/hello.txt");
-    await request(app.getHttpServer())
+    const res = await request(app.getHttpServer())
       .get(toPath(url).replace("e2e/hello.txt", "e2e/r.pdf"))
       .expect(403);
+    expect(res.body.error).toMatchObject({ code: "FORBIDDEN", message: "Invalid or expired link" });
   });
 
   it("rejects a missing signature with 403", async () => {

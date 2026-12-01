@@ -1,0 +1,14 @@
+// Infrastructure tables used by the platform itself, not by any feature.
+
+/// One row per seeder that has run. Lets "run once" seeders (e.g. demo data)
+/// be skipped on later `db:seed` runs, while reference-data seeders run every time.
+model SeedRun {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique
+  runCount  Int      @default(1) @map("run_count")
+  lastRunAt DateTime @default(now()) @map("last_run_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("seed_runs")
+}
