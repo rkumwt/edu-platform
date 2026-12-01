@@ -3,9 +3,11 @@ import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { SkipThrottle } from "@nestjs/throttler";
 import { type HealthResponse } from "@repo/types";
 import { type Response } from "express";
+import { Public } from "../auth/decorators/public.decorator.js";
 import { HealthService } from "./health.service.js";
 
 @ApiTags("health")
+@Public()
 @Controller("health")
 @SkipThrottle()
 export class HealthController {

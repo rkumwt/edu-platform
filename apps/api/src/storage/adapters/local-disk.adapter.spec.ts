@@ -126,3 +126,22 @@ describe("LocalDiskStorageAdapter", () => {
     });
   });
 });
+
+describe("LocalDiskStorageAdapter public URLs", () => {
+  const storage = new LocalDiskStorageAdapter({
+    rootDir: "/tmp/unused",
+    publicBaseUrl: "http://api.test/api/v1",
+    signingSecret: "x".repeat(32),
+    defaultTtlSec: 60,
+  });
+
+  it("returns an unsigned URL for public/ keys", () => {
+    expect(storage.getPublicUrl("public/avatars/u1/a.webp")).toBe(
+      "http://api.test/api/v1/files/public/avatars/u1/a.webp",
+    );
+  });
+
+  it("refuses private keys", () => {
+    expect(() => storage.getPublicUrl("notes/secret.pdf")).toThrow(InvalidStorageKeyError);
+  });
+});

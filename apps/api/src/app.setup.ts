@@ -1,4 +1,6 @@
 import { type INestApplication, VersioningType } from "@nestjs/common";
+import cookieParser from "cookie-parser";
+import { type Express } from "express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppConfigService } from "./config/app-config.service.js";
 
@@ -8,6 +10,24 @@ import { AppConfigService } from "./config/app-config.service.js";
  */
 export function configureApp(app: INestApplication): void {
   const config = app.get(AppConfigService);
+
+  // req.ip comes from X-Forwarded-For only for trusted hops (see TRUST_PROXY).
+  const trust = config.get("TRUST_PROXY");
+  const express = app.getHttpAdapter().getInstance() as Express;
+  // Don't advertise the framework (full security headers come in Phase 11).
+  express.disable("x-powered-by");
+  express.set(
+    "trust proxy",
+    trust === "true"
+      ? true
+      : trust === "false"
+        ? false
+        : /^\d+$/.test(trust)
+          ? Number(trust)
+          : trust,
+  );
+  // Auth tokens arrive as httpOnly cookies.
+  app.use(cookieParser());
 
   // Every route lives under /api/v1/... (URI versioning, default version 1).
   app.setGlobalPrefix("api");

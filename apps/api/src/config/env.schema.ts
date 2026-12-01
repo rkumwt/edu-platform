@@ -26,6 +26,31 @@ export const envSchema = z
     API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     CORS_ORIGINS: csv.default(["http://localhost:3000", "http://localhost:3001"]),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+    /**
+     * Express "trust proxy": which hops may set X-Forwarded-For, so req.ip is
+     * the real client (used for rate limits and session info). "loopback" for
+     * dev; set to the Docker network / cloudflared address in production.
+     */
+    TRUST_PROXY: z.string().default("loopback"),
+
+    // Public web app URL (email links, OAuth redirects). No trailing slash.
+    WEB_URL: z
+      .url()
+      .default("http://localhost:3000")
+      .transform((u) => u.replace(/\/$/, "")),
+
+    // Auth
+    JWT_ACCESS_SECRET: z.string().min(32, { message: "must be at least 32 characters" }),
+    JWT_ACCESS_TTL_SEC: z.coerce.number().int().positive().default(900),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+    /** e.g. ".yourdomain.com" in production; unset in dev (host-only cookies on localhost). */
+    COOKIE_DOMAIN: z.string().optional(),
+    /** Secure cookies need HTTPS. Defaults to true in production. */
+    COOKIE_SECURE: z.enum(["true", "false"]).optional(),
+    // Google OAuth: all three or none. Without them the Google routes return 503.
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_SECRET: z.string().optional(),
+    GOOGLE_CALLBACK_URL: z.url().optional(),
 
     // Rate limiting (global default; routes can override with @Throttle)
     THROTTLE_TTL_SEC: z.coerce.number().int().positive().default(60),
@@ -57,6 +82,8 @@ export const envSchema = z
     S3_FORCE_PATH_STYLE: bool("false"),
     S3_ACCESS_KEY_ID: z.string().optional(),
     S3_SECRET_ACCESS_KEY: z.string().optional(),
+    /** Public base URL for public/* objects (bucket website or CloudFront). Defaults to the bucket URL. */
+    S3_PUBLIC_BASE_URL: z.url().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.STORAGE_DRIVER === "local" && (env.STORAGE_SIGNING_SECRET?.length ?? 0) < 32) {
@@ -80,6 +107,14 @@ export const envSchema = z
         message: "S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be set together",
       });
     }
+    const google = [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_CALLBACK_URL];
+    if (google.some(Boolean) && !google.every(Boolean)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GOOGLE_CLIENT_ID"],
+        message: "set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL together",
+      });
+    }
     if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASS)) {
       ctx.addIssue({
         code: "custom",
@@ -90,6 +125,11 @@ export const envSchema = z
   });
 
 export type Env = z.infer<typeof envSchema>;
+
+/** Cookie `secure` flag: explicit COOKIE_SECURE wins, else on in production. */
+export function cookieSecure(env: Pick<Env, "COOKIE_SECURE" | "NODE_ENV">): boolean {
+  return env.COOKIE_SECURE ? env.COOKIE_SECURE === "true" : env.NODE_ENV === "production";
+}
 
 /**
  * Parses raw env. Blank values (`KEY=` lines in .env) count as "not set",

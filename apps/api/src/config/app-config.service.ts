@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { type Env } from "./env.schema.js";
+import { cookieSecure, type Env } from "./env.schema.js";
 
 /**
  * Typed wrapper around Nest's ConfigService: `config.get("API_PORT")` returns
@@ -20,5 +20,16 @@ export class AppConfigService {
 
   get isTest(): boolean {
     return this.get("NODE_ENV") === "test";
+  }
+
+  get cookieSecure(): boolean {
+    return cookieSecure({
+      COOKIE_SECURE: this.get("COOKIE_SECURE"),
+      NODE_ENV: this.get("NODE_ENV"),
+    });
+  }
+
+  get googleEnabled(): boolean {
+    return Boolean(this.get("GOOGLE_CLIENT_ID"));
   }
 }

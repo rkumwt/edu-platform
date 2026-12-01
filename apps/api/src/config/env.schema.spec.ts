@@ -3,6 +3,7 @@ import { validateEnv } from "./env.schema.js";
 const base = {
   DATABASE_URL: "postgresql://u:p@localhost:5432/db",
   STORAGE_SIGNING_SECRET: "s".repeat(32),
+  JWT_ACCESS_SECRET: "j".repeat(32),
 };
 
 describe("validateEnv", () => {
@@ -43,11 +44,16 @@ describe("validateEnv", () => {
   });
 
   it("requires S3_BUCKET for s3 storage, and no local secret", () => {
-    expect(() => validateEnv({ DATABASE_URL: base.DATABASE_URL, STORAGE_DRIVER: "s3" })).toThrow(
-      /S3_BUCKET/,
-    );
+    expect(() =>
+      validateEnv({
+        DATABASE_URL: base.DATABASE_URL,
+        JWT_ACCESS_SECRET: base.JWT_ACCESS_SECRET,
+        STORAGE_DRIVER: "s3",
+      }),
+    ).toThrow(/S3_BUCKET/);
     const env = validateEnv({
       DATABASE_URL: base.DATABASE_URL,
+      JWT_ACCESS_SECRET: base.JWT_ACCESS_SECRET,
       STORAGE_DRIVER: "s3",
       S3_BUCKET: "b",
     });
@@ -59,6 +65,30 @@ describe("validateEnv", () => {
     expect(() => validateEnv({ ...base, S3_ACCESS_KEY_ID: "k" })).toThrow(/S3_SECRET_ACCESS_KEY/);
   });
 
+  it("requires Google settings together", () => {
+    expect(() => validateEnv({ ...base, GOOGLE_CLIENT_ID: "id" })).toThrow(/GOOGLE_CLIENT_ID/);
+    const env = validateEnv({
+      ...base,
+      GOOGLE_CLIENT_ID: "id",
+      GOOGLE_CLIENT_SECRET: "secret",
+      GOOGLE_CALLBACK_URL: "http://localhost:4000/api/v1/auth/google/callback",
+    });
+    expect(env.GOOGLE_CLIENT_ID).toBe("id");
+  });
+
+  it("derives cookie security from NODE_ENV unless set", async () => {
+    const { cookieSecure } = await import("./env.schema.js");
+    expect(cookieSecure({ NODE_ENV: "production", COOKIE_SECURE: undefined })).toBe(true);
+    expect(cookieSecure({ NODE_ENV: "development", COOKIE_SECURE: undefined })).toBe(false);
+    expect(cookieSecure({ NODE_ENV: "development", COOKIE_SECURE: "true" })).toBe(true);
+  });
+
+  it("strips a trailing slash from WEB_URL", () => {
+    expect(validateEnv({ ...base, WEB_URL: "https://example.com/" }).WEB_URL).toBe(
+      "https://example.com",
+    );
+  });
+
   it("lists every field-level problem at once", () => {
     try {
       validateEnv({ API_PORT: "abc", REDIS_URL: "http://nope" });
@@ -68,6 +98,7 @@ describe("validateEnv", () => {
       expect(msg).toMatch(/API_PORT/);
       expect(msg).toMatch(/DATABASE_URL/);
       expect(msg).toMatch(/REDIS_URL/);
+      expect(msg).toMatch(/JWT_ACCESS_SECRET/);
     }
   });
 });

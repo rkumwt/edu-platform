@@ -1,7 +1,10 @@
 import { validateEnv } from "../config/env.schema.js";
 import { createStorageAdapter } from "./storage.module.js";
 
-const db = { DATABASE_URL: "postgresql://u:p@localhost:5432/db" };
+const db = {
+  DATABASE_URL: "postgresql://u:p@localhost:5432/db",
+  JWT_ACCESS_SECRET: "j".repeat(32),
+};
 
 describe("createStorageAdapter", () => {
   it("builds the local driver by default", () => {

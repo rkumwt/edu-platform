@@ -11,6 +11,8 @@ import { Throttle } from "@nestjs/throttler";
 import { paginationQuerySchema } from "@repo/types";
 import request from "supertest";
 import { z } from "zod";
+import { E2E_THROTTLE_HEADER } from "../src/app.module.js";
+import { Public } from "../src/auth/decorators/public.decorator.js";
 import { Paginated } from "../src/common/pagination/pagination.js";
 import { createZodDto } from "../src/common/pipes/zod-validation.pipe.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
@@ -20,6 +22,7 @@ class PageQueryDto extends createZodDto(paginationQuerySchema) {}
 class EchoDto extends createZodDto(z.object({ email: z.email(), age: z.number().int().min(18) })) {}
 
 /** Test-only routes exercising the global pipe, interceptor and filter. */
+@Public()
 @Controller("__test")
 class ProbeController {
   @Get("item")
@@ -114,14 +117,17 @@ describe("Common layer (e2e)", () => {
   });
 
   it("returns 404 in the same format for unknown routes", async () => {
+    // Nest answers unmatched routes before guards run, so this is 404 even
+    // without a session.
     const res = await http().get("/api/v1/does-not-exist").expect(404);
     expect(res.body.error.code).toBe("NOT_FOUND");
   });
 
   it("rate-limits with 429 RATE_LIMITED", async () => {
-    await http().get("/api/v1/__test/limited").expect(200);
-    await http().get("/api/v1/__test/limited").expect(200);
-    const res = await http().get("/api/v1/__test/limited").expect(429);
+    const limited = () => http().get("/api/v1/__test/limited").set(E2E_THROTTLE_HEADER, "on");
+    await limited().expect(200);
+    await limited().expect(200);
+    const res = await limited().expect(429);
     expect(res.body.error.code).toBe("RATE_LIMITED");
   });
 

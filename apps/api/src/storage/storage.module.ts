@@ -20,6 +20,7 @@ type StorageEnv = Pick<
   | "S3_FORCE_PATH_STYLE"
   | "S3_ACCESS_KEY_ID"
   | "S3_SECRET_ACCESS_KEY"
+  | "S3_PUBLIC_BASE_URL"
 >;
 
 /** Picks the driver. Env is already validated (see env.schema.ts). */
@@ -37,6 +38,8 @@ export function createStorageAdapter(env: StorageEnv): StorageAdapter {
     });
     return new S3StorageAdapter({
       bucket: env.S3_BUCKET!,
+      region: env.S3_REGION,
+      publicBaseUrl: env.S3_PUBLIC_BASE_URL,
       defaultTtlSec: env.STORAGE_SIGNED_URL_TTL_SEC,
       client,
     });
@@ -73,6 +76,7 @@ export function createStorageAdapter(env: StorageEnv): StorageAdapter {
           "S3_FORCE_PATH_STYLE",
           "S3_ACCESS_KEY_ID",
           "S3_SECRET_ACCESS_KEY",
+          "S3_PUBLIC_BASE_URL",
         ] as const satisfies readonly (keyof StorageEnv)[];
         const env = Object.fromEntries(keys.map((k) => [k, config.get(k)])) as StorageEnv;
         const adapter = createStorageAdapter(env);

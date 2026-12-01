@@ -1,0 +1,108 @@
+// Users, their public-facing profile and exam preferences.
+
+enum UserType {
+  user
+  admin
+
+  @@map("user_type")
+}
+
+enum Language {
+  en
+  hi
+
+  @@map("language")
+}
+
+/// Soft-deletable (listed in SOFT_DELETE_MODELS): reads through prisma.db hide deleted users.
+model User {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  /// Human-readable id shown in support/admin screens, e.g. RPX-100245.
+  /// From the user_public_id_seq sequence (hand-written migration).
+  publicId           String    @unique @default(dbgenerated("('RPX-'::text || nextval('user_public_id_seq'::regclass))")) @map("public_id")
+  /// Always stored lowercase.
+  email              String    @unique
+  /// Null for Google-only accounts until they set a password.
+  passwordHash       String?   @map("password_hash")
+  userType           UserType  @default(user) @map("user_type")
+  /// This user's own code to share, e.g. RAJESH4K.
+  referralCode       String    @unique @map("referral_code")
+  /// Who referred them (resolved at signup; locked afterwards). Rewards: Phase 7.
+  referredByUserId   String?   @map("referred_by_user_id") @db.Uuid
+  /// The raw code entered at signup (may be an affiliate code in Phase 7).
+  signupReferralCode String?   @map("signup_referral_code")
+  isActive           Boolean   @default(true) @map("is_active")
+  emailVerifiedAt    DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  referredBy         User?               @relation("Referrals", fields: [referredByUserId], references: [id], onDelete: SetNull)
+  referrals          User[]              @relation("Referrals")
+  profile            UserProfile?
+  oauthAccounts      OAuthAccount[]
+  refreshTokens      RefreshToken[]
+  verificationTokens VerificationToken[]
+  targetExams        UserTargetExam[]
+
+  @@index([referredByUserId])
+  @@map("users")
+}
+
+model UserProfile {
+  userId                String    @id @map("user_id") @db.Uuid
+  fullName              String    @map("full_name")
+  /// Lowercase, unique. Generated at signup; user can change it.
+  username              String    @unique
+  /// Storage key (not a URL): URLs depend on the storage driver.
+  avatarKey             String?   @map("avatar_key")
+  bio                   String?
+  /// E.164, e.g. +919829012345. Verification comes later.
+  phone                 String?
+  phoneVerifiedAt       DateTime? @map("phone_verified_at") @db.Timestamptz(3)
+  qualification         String?
+  /// Slug from RAJASTHAN_DISTRICTS in @repo/types.
+  district              String?
+  city                  String?
+  preferredLanguage     Language  @default(en) @map("preferred_language")
+  onboardingCompletedAt DateTime? @map("onboarding_completed_at") @db.Timestamptz(3)
+  // Privacy (Phase 8 public profiles & leaderboards honour these)
+  isPublic              Boolean   @default(true) @map("is_public")
+  showScores            Boolean   @default(true) @map("show_scores")
+  showDistrict          Boolean   @default(true) @map("show_district")
+  showOnLeaderboard     Boolean   @default(true) @map("show_on_leaderboard")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model UserTargetExam {
+  userId String @map("user_id") @db.Uuid
+  examId String @map("exam_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Restrict)
+
+  @@id([userId, examId])
+  @@index([examId])
+  @@map("user_target_exams")
+}
+
+/// Usernames nobody may take (brand, routes, staff-sounding names).
+model ReservedUsername {
+  name String @id
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("reserved_usernames")
+}

@@ -4,7 +4,7 @@ import { Prisma } from "../generated/prisma/client.js";
  * Models whose table has a `deleted_at` column. Add a model here in the same
  * PR that adds the column (e.g. "User" in Phase 2).
  */
-export const SOFT_DELETE_MODELS: ReadonlySet<string> = new Set<string>([]);
+export const SOFT_DELETE_MODELS: ReadonlySet<string> = new Set<string>(["User"]);
 
 const READ_OPERATIONS = new Set([
   "findUnique",

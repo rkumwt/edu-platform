@@ -16,4 +16,10 @@ export const E2E_ENV = {
   STORAGE_PUBLIC_BASE_URL: "http://localhost:4000/api/v1",
   STORAGE_SIGNING_SECRET: "e2e-test-signing-secret-at-least-32-chars",
   CORS_ORIGINS: "http://localhost:3000",
+  WEB_URL: "http://web.test",
+  JWT_ACCESS_SECRET: "e2e-jwt-access-secret-at-least-32-characters",
+  // Fake Google app: e2e tests replace the strategy, nothing talks to Google.
+  GOOGLE_CLIENT_ID: "e2e-client-id",
+  GOOGLE_CLIENT_SECRET: "e2e-client-secret",
+  GOOGLE_CALLBACK_URL: "http://localhost:4000/api/v1/auth/google/callback",
 };
