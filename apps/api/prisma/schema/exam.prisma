@@ -1,0 +1,18 @@
+// Exams the platform prepares for. Rows, not an enum: new exams
+// (e.g. RPSC Tax Assistant) are added by seed/admin without a migration.
+
+model Exam {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  slug      String  @unique
+  name      String
+  nameHi    String  @map("name_hi")
+  isActive  Boolean @default(true) @map("is_active")
+  sortOrder Int     @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  targetedBy UserTargetExam[]
+
+  @@map("exams")
+}
