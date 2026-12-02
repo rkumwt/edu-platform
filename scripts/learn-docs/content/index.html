@@ -1,0 +1,85 @@
+<h1>RPSC Exam Prep: how it was built, commit by commit</h1>
+<p class="meta">
+  Generated from the git history by <code>node scripts/learn-docs/build.mjs</code>. Re-run it after
+  new commits.
+</p>
+
+<div class="why">
+  <p>
+    This guide walks through every commit that built the platform, in order. For each commit you
+    get:
+  </p>
+  <ul>
+    <li>
+      <b>Why:</b> what the commit adds and why it is designed that way, with concepts worth reading
+      up on.
+    </li>
+    <li>
+      <b>Every file</b> added, modified, renamed or deleted, with line counts. Each file has a
+      description taken from the code itself (its doc comment, routes, exports, methods, tests,
+      database models, SQL, dependencies) and, for central files, a hand-written note.
+    </li>
+    <li>
+      <b>The full diff</b> of each file. Click a file to open it, or use <em>Expand all files</em>.
+    </li>
+  </ul>
+</div>
+
+<h2>How to use it</h2>
+<ol>
+  <li>
+    <a href="setup.html">Set up from scratch</a>: install the tools, start the databases, load
+    initial data and run the servers.
+  </li>
+  <li>
+    Read the phases in order. A phase is one feature branch
+    (<code>feat/&lt;n&gt;-&lt;name&gt;</code>) merged into <code>main</code>.
+  </li>
+  <li>
+    Check out any commit to see the project exactly as it was:
+    <code>git switch --detach &lt;hash&gt;</code> (go back with <code>git switch main</code>).
+  </li>
+  <li>
+    Finish with the <a href="exercises.html">exercises</a>: rebuild the key pieces yourself, then
+    compare with the solutions.
+  </li>
+</ol>
+
+<h2>Architecture at a glance</h2>
+<pre class="code">
+apps/
+  web/     Next.js 16: public site + student app   (/en, /hi)          :3000
+  admin/   Next.js 16: admin panel (noindex)                           :3001
+  api/     NestJS 12: REST API under /api/v1, Socket.IO, BullMQ jobs   :4000
+packages/
+  types/   Zod schemas + permission keys shared by all three apps
+  ui/      shadcn/ui components + Tailwind v4 theme
+  config/  tsconfig, ESLint and Prettier presets
+
+Postgres 17 (Prisma 7)   Redis 7 (queues, rate limits, QR login)   Mailpit (dev email)
+Files: storage adapter, local disk or S3.   Production: Docker + Cloudflare Tunnel</pre>
+
+<h3>A request, end to end</h3>
+<ol>
+  <li>
+    The browser calls <code>https://api.…/api/v1/…</code> with httpOnly cookies
+    (<code>lib/api/client.ts</code>).
+  </li>
+  <li>Nest middleware: Helmet headers, cookie parser, request id, pino logging.</li>
+  <li>
+    Guards: throttler (rate limit) → <code>JwtAuthGuard</code> (deny unless <code>@Public()</code>)
+    → for admin routes, the admin guard, <code>PermissionsGuard</code> and exam scopes.
+  </li>
+  <li>
+    <code>ZodValidationPipe</code> validates the body with a schema from <code>@repo/types</code>.
+  </li>
+  <li>The controller calls a service; the service uses Prisma (and Redis/queues when needed).</li>
+  <li>
+    The response interceptor wraps the result as <code>{ data }</code>; any error becomes
+    <code>{ error: { code, message } }</code> through <code>AllExceptionsFilter</code>. Admin writes
+    are recorded by the audit interceptor.
+  </li>
+</ol>
+
+<h2>Phases</h2>
+{{PHASES}}
