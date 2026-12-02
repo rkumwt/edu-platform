@@ -15,6 +15,22 @@ packages/
   config/  shared tsconfig, ESLint (flat config) and Prettier
 ```
 
+### API source layout (`apps/api/src`)
+
+```
+main.ts, app.module.ts, app.setup.ts   bootstrap, module graph, global middleware
+cli.ts, cli/                           maintenance commands (seed, admin:invite-super, …)
+config/   env validation (Zod) + typed AppConfigService
+common/   shared decorators, filters, pagination helpers
+prisma/   PrismaService + soft-delete extension      generated/  Prisma client (generated)
+redis/    Redis client + BullMQ queues               mail/       mail queue + templates
+storage/  local-disk / S3 storage adapter            seed/       idempotent seeders
+modules/  one folder per feature: admin, auth, contact, content, exams, health,
+          leaderboards, notifications, payments, qr-login, rewards, subscriptions, users
+```
+
+Shared infrastructure stays at the top level; anything a user or admin can call lives in `modules/`.
+
 ## Prerequisites
 
 - Node.js **24** (`nvm use` reads `.nvmrc`). NestJS 12 tooling needs Node ≥ 22.22 / 24.15.

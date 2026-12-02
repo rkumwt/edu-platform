@@ -1,7 +1,7 @@
 import { type INestApplication } from "@nestjs/common";
 import request from "supertest";
-import { MockGateway } from "../src/payments/gateway/mock.gateway.js";
-import { PAYMENT_GATEWAY } from "../src/payments/gateway/payment-gateway.js";
+import { MockGateway } from "../src/modules/payments/gateway/mock.gateway.js";
+import { PAYMENT_GATEWAY } from "../src/modules/payments/gateway/payment-gateway.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { acceptInvite, bootstrapSuperAdmin, inviteAs, type TestAdmin } from "./admin-helpers.js";
 import { createTestApp } from "./create-app.js";

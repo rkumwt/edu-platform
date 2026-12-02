@@ -1,7 +1,7 @@
 import { type INestApplication } from "@nestjs/common";
 import { generate } from "otplib";
 import request from "supertest";
-import { AdminsService } from "../src/admin/admins/admins.service.js";
+import { AdminsService } from "../src/modules/admin/admins/admins.service.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { uniqueEmail } from "./helpers.js";
 

@@ -4,8 +4,8 @@ import helmet from "helmet";
 import { type Express } from "express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppConfigService } from "./config/app-config.service.js";
-import { ConfiguredIoAdapter } from "./qr-login/socket-io.adapter.js";
-import { setSocketTrust } from "./qr-login/socket-meta.js";
+import { ConfiguredIoAdapter } from "./modules/qr-login/socket-io.adapter.js";
+import { setSocketTrust } from "./modules/qr-login/socket-meta.js";
 
 /**
  * Shared app wiring used by both `main.ts` and e2e tests, so tests exercise
