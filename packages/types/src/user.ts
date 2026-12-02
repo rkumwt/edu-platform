@@ -78,6 +78,8 @@ export interface ExamSummary {
   slug: string;
   name: string;
   nameHi: string;
+  summary?: string | null;
+  summaryHi?: string | null;
 }
 
 export interface UserProfileDto {
