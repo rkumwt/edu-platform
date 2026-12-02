@@ -7,6 +7,8 @@ export const QUEUES = {
   MAIL: "mail",
   /** Finalises test attempts whose time ran out without a submit. */
   ATTEMPTS: "attempts",
+  /** Points expiry, referral reward release, abandoned-order point release. */
+  REWARDS: "rewards",
 } as const;
 
 @Global()

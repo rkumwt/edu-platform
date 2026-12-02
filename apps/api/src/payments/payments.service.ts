@@ -8,11 +8,19 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
-import { type CheckoutOrderDto, type OrderDto } from "@repo/types";
+import {
+  type CheckoutOrderDto,
+  type CheckoutQuoteDto,
+  type OrderDto,
+  usablePoints,
+} from "@repo/types";
 import { AppConfigService } from "../config/app-config.service.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { uniqueTarget } from "../prisma/prisma-errors.js";
+import { PointsService } from "../rewards/points.service.js";
+import { ReferralsService } from "../rewards/referrals.service.js";
+import { SettingsService } from "../rewards/settings.service.js";
 import { MockGateway } from "./gateway/mock.gateway.js";
 import {
   type GatewayEvent,
@@ -48,9 +56,50 @@ export class PaymentsService {
     private readonly events: EventEmitter2,
     private readonly config: AppConfigService,
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
+    private readonly points: PointsService,
+    private readonly referrals: ReferralsService,
+    private readonly settings: SettingsService,
   ) {}
 
-  async createOrder(userId: string, planId: string): Promise<CheckoutOrderDto> {
+  /**
+   * The price breakdown for a plan: first-purchase referral/affiliate
+   * discount, then optional points (capped). createOrder charges exactly this.
+   */
+  async quote(userId: string, planId: string, usePoints: boolean): Promise<CheckoutQuoteDto> {
+    const plan = await this.prisma.plan.findFirst({ where: { id: planId, isActive: true } });
+    if (!plan)
+      throw new NotFoundException({ code: "PLAN_NOT_FOUND", message: "This plan isn't available" });
+    const s = await this.settings.rewards();
+    const discount = await this.referrals.firstPurchaseDiscount(userId, s);
+    const discountPaise = discount ? Math.floor((plan.pricePaise * discount.percent) / 100) : 0;
+    const pointsBalance = await this.points.balance(userId);
+    const pointsUsable = usablePoints({
+      payablePaise: plan.pricePaise - discountPaise,
+      balance: pointsBalance,
+      pointValuePaise: s.point_value_paise,
+      maxRedeemPercent: s.max_redeem_percent,
+    });
+    const pointsUsed = usePoints ? pointsUsable : 0;
+    const totals = orderTotals({
+      basePaise: plan.pricePaise,
+      discountPaise,
+      pointsDiscountPaise: pointsUsed * s.point_value_paise,
+    });
+    return {
+      planId: plan.id,
+      basePaise: totals.basePaise,
+      discountPaise: totals.discountPaise,
+      discount,
+      pointsBalance,
+      pointsUsable,
+      pointsUsed,
+      pointsDiscountPaise: totals.pointsDiscountPaise,
+      pointValuePaise: s.point_value_paise,
+      amountPaise: totals.amountPaise,
+    };
+  }
+
+  async createOrder(userId: string, planId: string, usePoints = false): Promise<CheckoutOrderDto> {
     const user = await this.prisma.db.user.findUniqueOrThrow({
       where: { id: userId },
       include: { profile: true },
@@ -61,21 +110,57 @@ export class PaymentsService {
         message: "Verify your email before buying a plan",
       });
     }
-    const plan = await this.prisma.plan.findFirst({ where: { id: planId, isActive: true } });
-    if (!plan)
-      throw new NotFoundException({ code: "PLAN_NOT_FOUND", message: "This plan isn't available" });
-
-    // Phase 7 adds referral/affiliate discounts and points here.
-    const totals = orderTotals({ basePaise: plan.pricePaise });
-    const order = await this.prisma.order.create({
-      data: { userId, planId, ...totals, gateway: this.gateway.name },
+    const q = await this.quote(userId, planId, usePoints);
+    const plan = await this.prisma.plan.findUniqueOrThrow({ where: { id: planId } });
+    const totals = {
+      basePaise: q.basePaise,
+      discountPaise: q.discountPaise,
+      pointsDiscountPaise: q.pointsDiscountPaise,
+      taxPaise: 0,
+      amountPaise: q.amountPaise,
+    };
+    // Points are reserved with the order; they come back if it fails or is abandoned.
+    const order = await this.prisma.$transaction(async (tx) => {
+      const o = await tx.order.create({
+        data: {
+          userId,
+          planId,
+          ...totals,
+          pointsUsed: q.pointsUsed,
+          pointValuePaise: q.pointsUsed ? q.pointValuePaise : null,
+          referralCodeUsed: q.discount?.code ?? null,
+          gateway: this.gateway.name,
+        },
+      });
+      if (q.pointsUsed)
+        await this.points.debit(tx, {
+          userId,
+          points: q.pointsUsed,
+          type: "redeem",
+          source: "order",
+          referenceId: o.id,
+          note: `Used on ${plan.name}`,
+        });
+      return o;
     });
-    const { gatewayOrderId } = await this.gateway.createOrder({
-      amountPaise: totals.amountPaise,
-      currency: "INR",
-      receipt: order.id,
-      notes: { orderId: order.id, userId, planId },
-    });
+    let gatewayOrderId: string;
+    try {
+      ({ gatewayOrderId } = await this.gateway.createOrder({
+        amountPaise: totals.amountPaise,
+        currency: "INR",
+        receipt: order.id,
+        notes: { orderId: order.id, userId, planId },
+      }));
+    } catch (err) {
+      await this.prisma.$transaction(async (tx) => {
+        await this.points.reverseOrderRedemption(tx, order.id, "Payment could not start");
+        await tx.order.update({
+          where: { id: order.id },
+          data: { status: "failed", failedAt: new Date(), pointsReleasedAt: new Date() },
+        });
+      });
+      throw err;
+    }
     await this.prisma.order.update({ where: { id: order.id }, data: { gatewayOrderId } });
     return {
       orderId: order.id,
@@ -138,6 +223,7 @@ export class PaymentsService {
    * already-paid order is a no-op.
    */
   async fulfil(payment: GatewayPayment): Promise<void> {
+    const rewardSettings = await this.settings.rewards();
     const paidOrderId = await this.prisma.$transaction(async (tx) => {
       const order = await this.lockOrder(tx, payment.gatewayOrderId);
       if (!order) {
@@ -159,15 +245,39 @@ export class PaymentsService {
       >`SELECT nextval('order_receipt_seq') AS seq`;
       const seq = next!.seq;
       const now = new Date();
+      if (order.points_used > 0 && order.points_released_at) {
+        // Reserved points went back (failed/abandoned) but the payment arrived: take them again.
+        const again = await this.points.debit(tx, {
+          userId: order.user_id,
+          points: order.points_used,
+          type: "redeem",
+          source: "order",
+          referenceId: order.id,
+          note: "Used on a completed order",
+          allowPartial: true,
+        });
+        const got = again ? -again.points : 0;
+        if (got < order.points_used)
+          this.logger.warn(
+            { orderId: order.id, expected: order.points_used, got },
+            "Points no longer available for a late payment",
+          );
+      }
       await tx.order.update({
         where: { id: order.id },
         data: {
           status: "paid",
           paidAt: now,
           failedAt: null,
+          pointsReleasedAt: null,
           receiptNo: `RCPT-${String(seq).padStart(6, "0")}`,
         },
       });
+      await this.referrals.qualify(
+        tx,
+        { id: order.id, userId: order.user_id, paidAt: now },
+        rewardSettings,
+      );
       const plan = await tx.plan.findUniqueOrThrow({ where: { id: order.plan_id } });
       const current = await tx.subscription.findFirst({
         where: {
@@ -202,11 +312,19 @@ export class PaymentsService {
       if (!order) return;
       await this.upsertPayment(tx, order.id, payment);
       // A later successful attempt on the same order still wins (fulfil allows failed → paid).
-      if (order.status === "created")
+      if (order.status === "created") {
+        const now = new Date();
+        const releasePoints = order.points_used > 0 && !order.points_released_at;
+        if (releasePoints) await this.points.reverseOrderRedemption(tx, order.id, "Payment failed");
         await tx.order.update({
           where: { id: order.id },
-          data: { status: "failed", failedAt: new Date() },
+          data: {
+            status: "failed",
+            failedAt: now,
+            ...(releasePoints ? { pointsReleasedAt: now } : {}),
+          },
         });
+      }
     });
   }
 
@@ -336,6 +454,9 @@ export class PaymentsService {
         where: { orderId: refund.orderId, status: "captured" },
         data: { status: "refunded" },
       });
+      // Points spent on the order come back; a referral reward from it is reversed.
+      await this.points.reverseOrderRedemption(tx, refund.orderId, "Order refunded");
+      await this.referrals.onOrderRefunded(tx, refund.orderId);
       // Access bought with this order ends now. Later stacked subscriptions are pulled back by the same length.
       const subs = await tx.subscription.findMany({
         where: { orderId: refund.orderId, status: "active" },
@@ -431,9 +552,18 @@ export class PaymentsService {
 
   private async lockOrder(tx: Tx, gatewayOrderId: string) {
     const rows = await tx.$queryRaw<
-      { id: string; status: string; amount_paise: number; user_id: string; plan_id: string }[]
+      {
+        id: string;
+        status: string;
+        amount_paise: number;
+        user_id: string;
+        plan_id: string;
+        points_used: number;
+        points_released_at: Date | null;
+      }[]
     >`
-      SELECT id, status, amount_paise, user_id, plan_id FROM orders WHERE gateway_order_id = ${gatewayOrderId} FOR UPDATE`;
+      SELECT id, status, amount_paise, user_id, plan_id, points_used, points_released_at
+      FROM orders WHERE gateway_order_id = ${gatewayOrderId} FOR UPDATE`;
     return rows[0] ?? null;
   }
 
@@ -473,6 +603,7 @@ export function toOrderDto(o: Prisma.OrderGetPayload<{ include: { plan: true } }
     },
     basePaise: o.basePaise,
     discountPaise: o.discountPaise,
+    pointsUsed: o.pointsUsed,
     pointsDiscountPaise: o.pointsDiscountPaise,
     taxPaise: o.taxPaise,
     amountPaise: o.amountPaise,
