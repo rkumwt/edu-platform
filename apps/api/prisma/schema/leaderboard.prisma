@@ -1,0 +1,57 @@
+// Leaderboards and per-exam stats. Both are derived data: a scheduled job
+// rebuilds them from test_attempts, so they can be wiped and recomputed
+// (or moved to Redis sorted sets) at any time.
+
+enum LeaderboardPeriod {
+  weekly
+  monthly
+  all_time
+
+  @@map("leaderboard_period")
+}
+
+model LeaderboardEntry {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  examId      String            @map("exam_id") @db.Uuid
+  period      LeaderboardPeriod
+  /// Start of the week (Monday) / month in IST; 1970-01-01 for all_time.
+  periodStart DateTime          @map("period_start") @db.Timestamptz(3)
+  userId      String            @map("user_id") @db.Uuid
+  /// Sum of percentage scores of ranked attempts in the period (each test once).
+  score       Decimal           @db.Decimal(10, 2)
+  rank        Int
+  testsTaken  Int               @map("tests_taken")
+  computedAt  DateTime          @map("computed_at") @db.Timestamptz(3)
+
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, period, periodStart, userId])
+  @@index([examId, period, periodStart, rank])
+  @@index([userId])
+  @@map("leaderboard_entries")
+}
+
+model UserStat {
+  userId        String    @map("user_id") @db.Uuid
+  examId        String    @map("exam_id") @db.Uuid
+  /// Distinct tests submitted (ranked or practice).
+  testsTaken    Int       @map("tests_taken")
+  /// Average percentage over ranked attempts.
+  avgScore      Decimal?  @map("avg_score") @db.Decimal(5, 2)
+  /// correct / (correct + wrong) over ranked attempts, in percent.
+  accuracy      Decimal?  @db.Decimal(5, 2)
+  /// Best per-test rank among ranked attempts.
+  bestRank      Int?      @map("best_rank")
+  /// Consecutive IST days with a submitted test, ending today or yesterday.
+  currentStreak Int       @default(0) @map("current_streak")
+  lastActiveOn  DateTime? @map("last_active_on") @db.Date
+  computedAt    DateTime  @map("computed_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@id([userId, examId])
+  @@index([examId])
+  @@map("user_stats")
+}

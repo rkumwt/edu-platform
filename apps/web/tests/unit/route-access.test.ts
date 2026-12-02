@@ -36,6 +36,10 @@ describe("decideAccess", () => {
     expect(decideAccess("/en", "", none)).toEqual({ action: "allow" });
     expect(decideAccess("/en/login", "", none)).toEqual({ action: "allow" });
     expect(decideAccess("/en/profiles-public", "", none)).toEqual({ action: "allow" });
+    expect(decideAccess("/en/leaderboard/rpsc-ae-civil", "?period=monthly", none)).toEqual({
+      action: "allow",
+    });
+    expect(decideAccess("/hi/u/ramesh_k", "", none)).toEqual({ action: "allow" });
     expect(decideAccess("/en/settings/security", "", none).action).toBe("redirect");
     // test-taking and study pages need a session; exam pages stay public
     expect(decideAccess("/en/attempts/abc", "", none).action).toBe("redirect");

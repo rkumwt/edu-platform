@@ -1,8 +1,29 @@
 # Progress
 
-## Next: Phase 8 (public profiles and leaderboards)
+## Next: Phase 9 (marketing site and SEO)
 
-`leaderboard_entries` + `user_stats`, a scheduled job recomputing them (BullMQ job schedulers are already used for rewards), whitelisted public DTOs, privacy settings, `/u/[username]` with OG image, `/leaderboard/[examSlug]`, "My rank" widget, admin profile moderation.
+About, exams list, exam pages with syllabus/pattern/free tests, contact form, legal pages (privacy, refund, terms), `sitemap.ts` (both locales), `robots.ts`, JSON-LD, canonical + hreflang, Lighthouse 90+.
+
+## Phase 8: Public profiles and leaderboards (done)
+
+**Done**
+
+- Tables (migration `add_leaderboards_user_stats_profile_hiding`): `leaderboard_entries` (exam × period × period start × user → score, rank, tests), `user_stats` (per user and exam: tests, average %, accuracy, best per-test rank, current streak), and `hidden_at` / `hidden_reason` / `hidden_by_id` on `user_profiles` for moderation.
+- **Scoring:** score = sum of percentage marks over ranked attempts in the period (first attempts only, negative totals floor at 0). Ties break on accuracy and then share the rank (`RANK()`). Periods are in IST: week starts Monday 00:00, month on the 1st; `all_time` too. The current and previous week/month are rebuilt, so late edits to last week are picked up.
+- **Job:** `leaderboards` queue rebuilds every board and the stats every 15 minutes, plus once at startup, each in a single SQL transaction (delete + `INSERT … SELECT … RANK() OVER`). Admin "Recompute now" queues it immediately; `pnpm --filter @repo/api cli leaderboards:recompute` rebuilds in-process.
+- **Privacy:** public endpoints return whitelisted DTOs only (never email, phone or internal ids). `showOnLeaderboard=false` or a hidden profile → the row stays (ranks don't shift) but shows as anonymous. Username/profile link only for public profiles; district only with `showDistrict`. Profiles: private → only username + "private"; `showScores=false` → no stats or recent tests; hidden, blocked or deleted → 404.
+- API: `GET /public/leaderboards/:examSlug?period&page`, `GET /public/profiles/:username` (public, 60/min, `Cache-Control: max-age=60`), `GET /me/rank`.
+- Web: `/leaderboard` (exam list) and `/leaderboard/[examSlug]` (week/month/all-time tabs, paging, indexable, ISR 60 s); `/u/[username]` (stats per exam, ranks, recent tests, share button; ISR 5 min; `noindex`) with a generated Open Graph image; "My rank" card on the dashboard; "View public profile" on the profile page; Leaderboard in the header and sidebar. en + hi.
+- Admin: user detail → Public profile card (hide with a required reason / unhide, audited), **Students → Reserved usernames** (add, search, release; taken names refused; admins can't rename a student to a reserved name), **Students → Leaderboards** (explanation + Recompute now).
+- Reserved-usernames seeder now runs once, so names an admin releases aren't re-added on the next seed.
+
+**Tests:** types 32 (+ IST period starts); API unit 157 (+ periods to build / IST day); API e2e 95 (4 new: ranking, ties and anonymous rows with no leaks; public profile privacy modes and 404s; my rank; admin hide/unhide, reserved names, rename guard, recompute permission + audit). Web Playwright: take a test → recompute → dashboard rank → public board (signed out, no emails) → profile page `noindex` → unknown profile 404. Admin Playwright: hide/unhide a profile, reserve/release a name (taken name refused), recompute.
+
+**Known issues / notes**
+
+- Boards are up to 15 minutes behind (plus up to 60 s of page caching).
+- Streaks count IST days with at least one submitted attempt (any attempt, not only ranked ones); a streak survives until the end of the next day.
+- No avatar on the OG image yet (text and stats only); OG text is English.
 
 ## Phase 7: Referrals, affiliates and points (done)
 

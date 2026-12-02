@@ -59,6 +59,8 @@ model User {
   pointTransactions  PointTransaction[]  @relation("PointTransactions")
   pointAdjustments   PointTransaction[]  @relation("PointAdjustments")
   settingsUpdated    Setting[]           @relation("SettingsUpdated")
+  leaderboardEntries LeaderboardEntry[]
+  userStats          UserStat[]
 
   @@index([referredByUserId])
   @@map("users")
@@ -81,11 +83,15 @@ model UserProfile {
   city                  String?
   preferredLanguage     Language  @default(en) @map("preferred_language")
   onboardingCompletedAt DateTime? @map("onboarding_completed_at") @db.Timestamptz(3)
-  // Privacy (Phase 8 public profiles & leaderboards honour these)
+  // Privacy (public profiles & leaderboards honour these)
   isPublic              Boolean   @default(true) @map("is_public")
   showScores            Boolean   @default(true) @map("show_scores")
   showDistrict          Boolean   @default(true) @map("show_district")
   showOnLeaderboard     Boolean   @default(true) @map("show_on_leaderboard")
+  /// Hidden by a moderator: public profile 404s, leaderboards show "Anonymous".
+  hiddenAt              DateTime? @map("hidden_at") @db.Timestamptz(3)
+  hiddenReason          String?   @map("hidden_reason")
+  hiddenById            String?   @map("hidden_by_id") @db.Uuid
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)

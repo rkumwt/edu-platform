@@ -9,6 +9,8 @@ export const QUEUES = {
   ATTEMPTS: "attempts",
   /** Points expiry, referral reward release, abandoned-order point release. */
   REWARDS: "rewards",
+  /** Rebuilds leaderboards and user stats every 15 minutes. */
+  LEADERBOARDS: "leaderboards",
 } as const;
 
 @Global()

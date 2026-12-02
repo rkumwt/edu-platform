@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ErrorBox, Field } from "@/components/auth/field";
 import { NoAccess, PageHeader } from "@/components/panel/shell";
+import { ModerationCard } from "@/components/users/moderation-card";
 import { useCan } from "@/hooks/use-admin";
 import { api, errorMessage } from "@/lib/api";
 
@@ -38,6 +39,7 @@ interface UserDetail {
   } | null;
   targetExams: { id: string; name: string }[];
   profileCompletion: number | null;
+  moderation: { profileHiddenAt: string | null; profileHiddenReason: string | null };
 }
 
 const fmt = (iso: string | null) =>
@@ -242,6 +244,15 @@ export function UserDetailView({ publicId }: { publicId: string }) {
             </dl>
           </CardContent>
         </Card>
+        {u.status !== "deleted" ? (
+          <ModerationCard
+            publicId={u.publicId}
+            username={u.profile?.username ?? null}
+            hiddenAt={u.moderation.profileHiddenAt}
+            hiddenReason={u.moderation.profileHiddenReason}
+            canEdit={canEdit}
+          />
+        ) : null}
       </div>
     </>
   );

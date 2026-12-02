@@ -136,7 +136,6 @@
     "welcome": "Welcome aboard! Your account is ready.",
     "myExams": "My exams",
     "editExams": "Change",
-    "testsSoon": "Mock tests and notes arrive soon. You'll see your progress here.",
     "completionTitle": "Profile {percent}% complete",
     "completionHint": "A complete profile helps you appear on leaderboards.",
     "completeProfile": "Complete profile"
@@ -159,7 +158,8 @@
     "qualification": "Qualification",
     "district": "District",
     "city": "City",
-    "none": "Not set"
+    "none": "Not set",
+    "viewPublic": "View public profile"
   },
   "Settings": {
     "title": "Settings",
@@ -220,7 +220,11 @@
     "orders": "Orders & plan",
     "refer": "Refer & earn",
     "points": "Points",
-    "invite": "You're invited"
+    "invite": "You're invited",
+    "leaderboard": "Leaderboards",
+    "leaderboardExam": "{exam} leaderboard",
+    "profile_public": "{name} (@{username})",
+    "profilePrivate": "@{username}"
   },
   "Validation": {
     "fullName": "Enter your full name (2–80 characters).",
@@ -452,5 +456,52 @@
     "badge": "{points} points",
     "prev": "Previous",
     "next": "Next"
+  },
+  "Leaderboard": {
+    "title": "Leaderboards",
+    "subtitle": "Rankings from first attempts at mock tests, updated every 15 minutes.",
+    "examTitle": "{exam} leaderboard",
+    "weekly": "This week",
+    "monthly": "This month",
+    "all_time": "All time",
+    "rank": "Rank",
+    "student": "Student",
+    "score": "Score",
+    "tests": "Tests",
+    "anonymous": "Anonymous student",
+    "empty": "No ranked attempts yet in this period. Take a mock test to get on the board.",
+    "updated": "Updated {time}",
+    "howScored": "Score = the sum of your percentage scores on first attempts in this period. Retakes are practice and don't count.",
+    "viewBoard": "View leaderboard",
+    "prev": "Previous",
+    "next": "Next",
+    "takeTest": "Take a mock test"
+  },
+  "PublicProfile": {
+    "private": "This profile is private.",
+    "memberSince": "Member since {date}",
+    "preparingFor": "Preparing for",
+    "stats": "Stats",
+    "testsTaken": "Tests taken",
+    "avgScore": "Average score",
+    "accuracy": "Accuracy",
+    "bestRank": "Best test rank",
+    "streak": "Day streak",
+    "rankOf": "#{rank} of {total}",
+    "recent": "Recent ranked tests",
+    "scoresHidden": "Scores are hidden.",
+    "noTests": "No ranked tests yet.",
+    "share": "Share profile",
+    "copied": "Link copied",
+    "shareText": "Check out my RPSC exam prep progress",
+    "leaderboard": "Leaderboard"
+  },
+  "MyRank": {
+    "title": "My rank",
+    "none": "Take a mock test to get ranked. Leaderboards update every 15 minutes.",
+    "rankOf": "#{rank} of {total}",
+    "notRanked": "—",
+    "streak": "{count, plural, =0 {No streak} one {# day streak} other {# day streak}}",
+    "viewProfile": "View my public profile"
   }
 }

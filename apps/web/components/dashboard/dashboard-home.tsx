@@ -2,16 +2,11 @@
 
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { toast } from "@repo/ui/components/sonner";
+import { MyRankCard } from "@/components/leaderboard/my-rank-card";
 import { useMe } from "@/hooks/use-me";
 import { Link } from "@/i18n/navigation";
 import { CompletionCard } from "./completion-card";
@@ -60,11 +55,7 @@ export function DashboardHome({ welcome }: { welcome: boolean }) {
         </Card>
         <CompletionCard />
       </div>
-      <Card>
-        <CardHeader>
-          <CardDescription>{t("testsSoon")}</CardDescription>
-        </CardHeader>
-      </Card>
+      <MyRankCard />
     </div>
   );
 }

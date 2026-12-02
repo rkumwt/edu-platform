@@ -98,6 +98,10 @@ export class AdminUsersService {
       referralCode: user.referralCode,
       signupReferralCode: user.signupReferralCode,
       referredBy,
+      moderation: {
+        profileHiddenAt: user.profile?.hiddenAt?.toISOString() ?? null,
+        profileHiddenReason: user.profile?.hiddenReason ?? null,
+      },
       referredCount,
       activeSessions: sessions,
       createdAt: user.createdAt.toISOString(),
@@ -115,6 +119,16 @@ export class AdminUsersService {
 
   async update(publicId: string, input: { fullName?: string; username?: string; email?: string }) {
     const user = await this.byPublicId(publicId);
+    if (input.username && input.username !== user.profile?.username) {
+      const reserved = await this.prisma.reservedUsername.findUnique({
+        where: { name: input.username },
+      });
+      if (reserved)
+        throw new ConflictException({
+          code: "USERNAME_RESERVED",
+          message: "That username is reserved",
+        });
+    }
     const before = {
       email: user.email,
       fullName: user.profile?.fullName,
@@ -155,6 +169,58 @@ export class AdminUsersService {
       throw err;
     }
     return { id: user.id, before, after: input };
+  }
+
+  /** Moderation: a hidden profile 404s publicly and is anonymous on leaderboards. */
+  async setProfileHidden(
+    publicId: string,
+    hidden: boolean,
+    reason: string | undefined,
+    adminId: string,
+  ) {
+    const user = await this.byPublicId(publicId);
+    if (!user.profile) throw new NotFoundException({ code: "NOT_FOUND", message: "No profile" });
+    if (hidden && !reason)
+      throw new ConflictException({ code: "REASON_REQUIRED", message: "Give a reason for hiding" });
+    const before = { hiddenAt: user.profile.hiddenAt, hiddenReason: user.profile.hiddenReason };
+    const p = await this.prisma.userProfile.update({
+      where: { userId: user.id },
+      data: hidden
+        ? { hiddenAt: new Date(), hiddenReason: reason, hiddenById: adminId }
+        : { hiddenAt: null, hiddenReason: null, hiddenById: null },
+    });
+    return { id: user.id, before, after: { hiddenAt: p.hiddenAt, hiddenReason: p.hiddenReason } };
+  }
+
+  // ---- reserved usernames ----
+
+  listReserved(q?: string) {
+    const term = q?.trim().toLowerCase();
+    return this.prisma.reservedUsername.findMany({
+      where: term ? { name: { contains: term } } : {},
+      orderBy: { name: "asc" },
+    });
+  }
+
+  async addReserved(name: string) {
+    const owner = await this.prisma.userProfile.findUnique({ where: { username: name } });
+    if (owner)
+      throw new ConflictException({
+        code: "USERNAME_TAKEN",
+        message: "A student already uses this username; change theirs first",
+      });
+    try {
+      return await this.prisma.reservedUsername.create({ data: { name } });
+    } catch (err) {
+      if (uniqueTarget(err))
+        throw new ConflictException({ code: "ALREADY_RESERVED", message: "Already reserved" });
+      throw err;
+    }
+  }
+
+  async removeReserved(name: string) {
+    const r = await this.prisma.reservedUsername.deleteMany({ where: { name } });
+    if (r.count === 0) throw new NotFoundException({ code: "NOT_FOUND", message: "Not reserved" });
   }
 
   /** Blocking signs the student out everywhere immediately. */
