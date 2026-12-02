@@ -15,6 +15,8 @@ export default function robots(): MetadataRoute.Robots {
     "/*/forgot-password",
     "/*/reset-password",
     "/*/verify-email",
+    "/*/offline",
+    "/serwist/",
   ];
   return {
     // Keep non-production deployments (staging, previews) out of search engines.

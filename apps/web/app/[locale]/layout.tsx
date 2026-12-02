@@ -35,6 +35,9 @@ export async function generateMetadata({
     metadataBase: new URL(SITE_URL),
     title: { default: t("appName"), template: `%s · ${t("appName")}` },
     description: t("tagline"),
+    applicationName: t("appName"),
+    appleWebApp: { capable: true, title: t("appName"), statusBarStyle: "default" },
+    icons: { apple: "/icons/apple-touch-icon.png" },
   };
 }
 

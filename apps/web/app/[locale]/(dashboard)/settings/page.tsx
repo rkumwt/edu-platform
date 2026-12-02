@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { DeleteAccountSection } from "@/components/settings/delete-account-section";
 import { ExamsSection } from "@/components/settings/exams-section";
 import { LanguageSection } from "@/components/settings/language-section";
+import { NotificationsSection } from "@/components/settings/notifications-section";
 import { LinkedAccountsSection } from "@/components/settings/linked-accounts-section";
 import { OAuthResultToast } from "@/components/settings/oauth-result-toast";
 import { PasswordSection } from "@/components/settings/password-section";
@@ -30,6 +31,7 @@ export default async function SettingsPage({ searchParams }: Props) {
       <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
       <ExamsSection exams={exams} />
       <LanguageSection />
+      <NotificationsSection />
       <PasswordSection />
       <LinkedAccountsSection />
       <SessionsSection />

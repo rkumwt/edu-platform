@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { toast } from "@repo/ui/components/sonner";
 import { MyRankCard } from "@/components/leaderboard/my-rank-card";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { useMe } from "@/hooks/use-me";
 import { Link } from "@/i18n/navigation";
 import { CompletionCard } from "./completion-card";
@@ -37,6 +38,7 @@ export function DashboardHome({ welcome }: { welcome: boolean }) {
         <p className="text-muted-foreground">{t("subtitle")}</p>
       </div>
       <VerifyBanner />
+      <InstallPrompt />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
