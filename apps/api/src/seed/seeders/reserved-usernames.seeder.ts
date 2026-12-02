@@ -2,7 +2,7 @@ import { type Seeder } from "../seeder.js";
 
 /**
  * Names that collide with routes, look official, or could be used to
- * impersonate staff. Admins can add more later (Phase 8).
+ * impersonate staff. Admins manage the list afterwards (Admin → Reserved usernames).
  */
 export const RESERVED_USERNAMES = [
   "about",
@@ -66,6 +66,8 @@ export const RESERVED_USERNAMES = [
 
 export const reservedUsernamesSeeder: Seeder = {
   name: "reserved-usernames",
+  // Seeded once; afterwards admins manage the list (a removed name stays removed).
+  once: true,
   async run({ prisma, log }) {
     const { count } = await prisma.reservedUsername.createMany({
       data: RESERVED_USERNAMES.map((name) => ({ name })),

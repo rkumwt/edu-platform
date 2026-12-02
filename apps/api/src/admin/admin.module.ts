@@ -9,7 +9,10 @@ import { AdminAuthController } from "./auth/admin-auth.controller.js";
 import { AdminAuthService } from "./auth/admin-auth.service.js";
 import { RolesController } from "./roles/roles.controller.js";
 import { RolesService } from "./roles/roles.service.js";
-import { AdminUsersController } from "./users/admin-users.controller.js";
+import {
+  AdminUsersController,
+  ReservedUsernamesController,
+} from "./users/admin-users.controller.js";
 import { AdminUsersService } from "./users/admin-users.service.js";
 
 /** Everything under /api/v1/admin/* that belongs to administration itself. */
@@ -20,6 +23,7 @@ import { AdminUsersService } from "./users/admin-users.service.js";
     AdminsController,
     RolesController,
     AdminUsersController,
+    ReservedUsernamesController,
     AuditLogsController,
     AdminExamsController,
   ],

@@ -5,6 +5,7 @@ import { QueueEvents } from "bullmq";
 import { SUPER_ADMIN_ROLE, emailSchema } from "@repo/types";
 import { AdminsService } from "./admin/admins/admins.service.js";
 import { CliModule } from "./cli/cli.module.js";
+import { LeaderboardComputeService } from "./leaderboards/leaderboard-compute.service.js";
 import { PrismaService } from "./prisma/prisma.service.js";
 import { AppConfigService } from "./config/app-config.service.js";
 import { MailService } from "./mail/mail.service.js";
@@ -20,6 +21,7 @@ import { STORAGE_ADAPTER, type StorageAdapter } from "./storage/storage.types.js
  *   pnpm cli mail:test you@example.com
  *   pnpm cli storage:test
  *   pnpm cli admin:invite-super you@example.com
+ *   pnpm cli leaderboards:recompute
  */
 type Command = (app: INestApplicationContext, args: string[]) => Promise<void>;
 
@@ -74,6 +76,13 @@ const commands: Record<string, Command> = {
       .invite(null, { email: email.data, roleId: role.id, examIds: [] });
     log.log(`Super Admin invite for ${invite.email} (expires ${invite.expiresAt}):`);
     log.log(invite.url);
+  },
+
+  /** Rebuilds leaderboards and student stats now, in this process. */
+  async "leaderboards:recompute"(app) {
+    const started = Date.now();
+    await app.get(LeaderboardComputeService).recomputeAll(new Date());
+    log.log(`Leaderboards and stats rebuilt in ${Date.now() - started} ms`);
   },
 
   async "storage:test"(app) {
