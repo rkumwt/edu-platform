@@ -1,0 +1,194 @@
+// Plans, orders, payments, subscriptions and refunds.
+// Money is always integer paise. Prices come from `plans` (never from the
+// client) and are copied onto the order when it's created.
+
+enum OrderStatus {
+  created
+  paid
+  failed
+  refunded
+
+  @@map("order_status")
+}
+
+enum PaymentStatus {
+  created
+  authorized
+  captured
+  failed
+  refunded
+
+  @@map("payment_status")
+}
+
+enum SubscriptionStatus {
+  active
+  /// Ended early (refund or admin action).
+  revoked
+
+  @@map("subscription_status")
+}
+
+enum SubscriptionSource {
+  purchase
+  manual
+
+  @@map("subscription_source")
+}
+
+enum RefundStatus {
+  pending
+  processed
+  failed
+
+  @@map("refund_status")
+}
+
+model Plan {
+  id           String  @id @default(uuid(7)) @db.Uuid
+  /// null = covers every exam.
+  examId       String? @map("exam_id") @db.Uuid
+  name         String
+  nameHi       String  @map("name_hi")
+  slug         String  @unique
+  description  String?
+  /// Bullet points for the pricing page: ["All mock tests", …]
+  features     Json    @default("[]")
+  pricePaise   Int     @map("price_paise")
+  durationDays Int     @map("duration_days")
+  isActive     Boolean @default(true) @map("is_active")
+  sortOrder    Int     @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam          Exam?          @relation(fields: [examId], references: [id], onDelete: Restrict)
+  orders        Order[]
+  subscriptions Subscription[]
+
+  @@index([examId, isActive])
+  @@map("plans")
+}
+
+model Order {
+  id                  String      @id @default(uuid(7)) @db.Uuid
+  userId              String      @map("user_id") @db.Uuid
+  planId              String      @map("plan_id") @db.Uuid
+  /// Plan price at the time of ordering.
+  basePaise           Int         @map("base_paise")
+  /// Promo/referral discount (Phase 7).
+  discountPaise       Int         @default(0) @map("discount_paise")
+  /// Points redeemed (Phase 7) and their value at the stored conversion rate.
+  pointsUsed          Int         @default(0) @map("points_used")
+  pointsDiscountPaise Int         @default(0) @map("points_discount_paise")
+  /// GST etc. — 0 for now, kept so receipts can show it later.
+  taxPaise            Int         @default(0) @map("tax_paise")
+  /// What the student pays: base − discount − points + tax.
+  amountPaise         Int         @map("amount_paise")
+  currency            String      @default("INR")
+  status              OrderStatus @default(created)
+  gateway             String
+  gatewayOrderId      String?     @unique @map("gateway_order_id")
+  /// Assigned when paid (order_receipt_seq).
+  receiptNo           String?     @unique @map("receipt_no")
+  referralCodeUsed    String?     @map("referral_code_used")
+  paidAt              DateTime?   @map("paid_at") @db.Timestamptz(3)
+  failedAt            DateTime?   @map("failed_at") @db.Timestamptz(3)
+  refundedAt          DateTime?   @map("refunded_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  plan          Plan           @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments      Payment[]
+  subscriptions Subscription[]
+  refunds       Refund[]
+
+  @@index([userId, createdAt])
+  @@index([status, paidAt])
+  @@map("orders")
+}
+
+model Payment {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  orderId          String        @map("order_id") @db.Uuid
+  gatewayPaymentId String        @unique @map("gateway_payment_id")
+  method           String?
+  status           PaymentStatus
+  amountPaise      Int           @map("amount_paise")
+  /// Last payment object from the gateway (for support/debugging).
+  rawResponse      Json?         @map("raw_response")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+/// Every webhook received, once (gateway_event_id unique) → idempotent processing.
+model PaymentEvent {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  gateway        String
+  gatewayEventId String    @unique @map("gateway_event_id")
+  type           String
+  payload        Json
+  processedAt    DateTime? @map("processed_at") @db.Timestamptz(3)
+  error          String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([type, createdAt])
+  @@map("payment_events")
+}
+
+model Subscription {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  userId      String             @map("user_id") @db.Uuid
+  planId      String             @map("plan_id") @db.Uuid
+  /// null for manual grants.
+  orderId     String?            @map("order_id") @db.Uuid
+  /// Copied from the plan: null = all exams.
+  examId      String?            @map("exam_id") @db.Uuid
+  startsAt    DateTime           @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime           @map("ends_at") @db.Timestamptz(3)
+  status      SubscriptionStatus @default(active)
+  source      SubscriptionSource @default(purchase)
+  grantedById String?            @map("granted_by") @db.Uuid
+  note        String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  plan  Plan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  order Order? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  exam  Exam?  @relation(fields: [examId], references: [id], onDelete: Restrict)
+
+  /// Access check: active rows of a user, by end date.
+  @@index([userId, status, endsAt])
+  @@map("subscriptions")
+}
+
+model Refund {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  orderId         String       @map("order_id") @db.Uuid
+  amountPaise     Int          @map("amount_paise")
+  gatewayRefundId String?      @unique @map("gateway_refund_id")
+  status          RefundStatus @default(pending)
+  reason          String
+  createdById     String?      @map("created_by") @db.Uuid
+  processedAt     DateTime?    @map("processed_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@map("refunds")
+}
