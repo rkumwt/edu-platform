@@ -87,7 +87,7 @@ nav.side .group {
 }
 main {
   padding: 2rem 2.5rem 6rem;
-  max-width: 1100px;
+  max-width: 1300px;
 }
 h1 {
   font-size: 2rem;
@@ -342,6 +342,223 @@ details.solution {
   border-top: 1px dashed var(--line);
   padding-top: 0.5rem;
 }
+/* ---------- folder trees ---------- */
+.files-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding-bottom: 0.35rem;
+}
+.view-switch,
+.file-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.view-switch button,
+.file-tools button {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.2rem 0.6rem;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.view-switch button.on,
+.file-tools button.on {
+  background: var(--why);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.tree-level .tree-level {
+  margin-left: 0.9rem;
+  padding-left: 0.6rem;
+  border-left: 1px dashed var(--line);
+}
+details.dir > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 0.3rem 0;
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+details.dir > summary::-webkit-details-marker {
+  display: none;
+}
+details.dir > summary::before {
+  content: "📁";
+  font-size: 0.85rem;
+}
+details.dir[open] > summary::before {
+  content: "📂";
+}
+.folder {
+  font:
+    600 0.86rem ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.count {
+  font-size: 0.72rem;
+  color: var(--muted);
+  background: var(--code-bg);
+  border-radius: 10px;
+  padding: 0 0.45rem;
+}
+.files.tree code.path .dir {
+  display: none;
+}
+.files.tree details.file,
+.phase-tree .leaf {
+  border-top: 0;
+}
+.phase-tree {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.6rem 1.2rem 1rem;
+  max-height: 75vh;
+  overflow: auto;
+}
+.phase-tree .leaf {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.15rem 0;
+}
+.chips {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+.chip {
+  font-size: 0.72rem;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 0.45rem;
+}
+.chip:hover {
+  background: var(--why);
+}
+
+/* ---------- file views ---------- */
+.file-tools {
+  margin: 0 0 0.5rem 1.2rem;
+  width: calc(100% - 1.2rem);
+}
+.file-tools .gap {
+  flex: 1;
+}
+pre.diff .fold > span {
+  display: none;
+}
+pre.diff .fold.open > span {
+  display: block;
+}
+pre.diff .fold:not(.open)::before {
+  content: "⋯ " attr(data-n) " unchanged lines (click to show)";
+  display: block;
+  padding: 0.1rem 0.75rem;
+  background: var(--hunk);
+  color: var(--muted);
+  cursor: pointer;
+}
+pre.full {
+  margin: 0 0 1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 70vh;
+  counter-reset: line;
+  font:
+    0.8rem/1.45 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+pre.full span {
+  display: block;
+  white-space: pre;
+  padding-right: 0.75rem;
+}
+pre.full span::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 3.2rem;
+  padding-right: 0.75rem;
+  margin-right: 0.75rem;
+  text-align: right;
+  color: var(--muted);
+  border-right: 1px solid var(--line);
+  user-select: none;
+}
+.split-wrap {
+  margin: 0 0 1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 70vh;
+}
+table.split {
+  margin: 0;
+  table-layout: fixed;
+  font:
+    0.78rem/1.45 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+table.split th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+table.split td {
+  border: 0;
+  padding: 0 0.5rem;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+table.split col.no {
+  width: 3.2rem;
+}
+table.split td.code {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+table.split td.no {
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+  border-right: 1px solid var(--line);
+}
+table.split td.a {
+  background: var(--add);
+  color: var(--add-text);
+}
+table.split td.d {
+  background: var(--del);
+  color: var(--del-text);
+}
+table.split td.empty {
+  background: var(--code-bg);
+}
+table.split .fold-row td {
+  background: var(--hunk);
+  color: var(--muted);
+  cursor: pointer;
+  text-align: center;
+}
+
 @media (max-width: 860px) {
   body {
     display: block;

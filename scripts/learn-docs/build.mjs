@@ -22,8 +22,15 @@ const git = (...args) =>
   execFileSync("git", args, { cwd: repo, encoding: "utf8", maxBuffer: 512 * 1024 * 1024 });
 
 // Files whose diff is noise for a reader (still listed, never printed).
-const HIDE_DIFF = [/pnpm-lock\.yaml$/, /\/generated\//, /\.(png|ico|jpg|webp|woff2?)$/];
-const MAX_DIFF_LINES = 1200;
+const HIDE_DIFF = [
+  /pnpm-lock\.yaml$/,
+  /\/generated\//,
+  /^docs\/learn\//,
+  /\.(png|ico|jpg|webp|woff2?)$/,
+];
+const MAX_DIFF_LINES = 6000;
+// Unchanged lines shown around each change; longer unchanged runs are folded.
+const CONTEXT = 3;
 
 const esc = (s) =>
   String(s)
@@ -138,7 +145,9 @@ function commitInfo(hash) {
     .trim()
     .split("\n")
     .filter(Boolean);
-  const patch = git("show", "--format=", "-M", "--patch", "--no-color", hash);
+  // Full context: each diff carries the whole file, so the page can rebuild the old and new versions
+  // (side by side view, full file, copy buttons) without storing them twice.
+  const patch = git("show", "--format=", "-M", "--patch", "--no-color", "-U100000", hash);
   const diffs = splitPatch(patch);
   const files = status.map((line, i) => {
     const parts = line.split("\t");
@@ -348,19 +357,40 @@ function renderDiff(file) {
   const lines = file.diff.split("\n");
   const start = lines.findIndex((l) => l.startsWith("@@"));
   if (start < 0) return `<p class="muted">No textual change (rename or mode change only).</p>`;
-  let body = lines.slice(start);
+  let body = lines.slice(start + 1);
+  if (body.at(-1) === "") body.pop();
   let note = "";
-  if (body.length > MAX_DIFF_LINES) {
-    note = `<p class="muted">Showing the first ${MAX_DIFF_LINES} of ${body.length} diff lines. Full version: <code>git show ${file.hash} -- ${esc(file.path)}</code></p>`;
+  const truncated = body.length > MAX_DIFF_LINES;
+  if (truncated) {
+    note = `<p class="muted">Showing the first ${MAX_DIFF_LINES} of ${body.length} lines, so the full file and copy buttons are off. Full version: <code>git show ${file.hash}:${esc(file.path)}</code></p>`;
     body = body.slice(0, MAX_DIFF_LINES);
   }
-  const html = body
-    .map((l) => {
-      const cls = l.startsWith("@@") ? "h" : l.startsWith("+") ? "a" : l.startsWith("-") ? "d" : "";
-      return `<span class="${cls}">${esc(l) || " "}</span>`;
-    })
-    .join("");
-  return `${note}<pre class="diff">${html}</pre>`;
+  const kind = (l) => (l[0] === "+" ? "a" : l[0] === "-" ? "d" : l[0] === "\\" ? "n" : "c");
+  const kinds = body.map(kind);
+  const near = kinds.map(() => false);
+  kinds.forEach((k, i) => {
+    if (k !== "a" && k !== "d") return;
+    for (let j = Math.max(0, i - CONTEXT); j <= Math.min(body.length - 1, i + CONTEXT); j++)
+      near[j] = true;
+  });
+  const line = (i) => `<span class="${kinds[i]}">${esc(body[i]) || " "}</span>`;
+  let html = "";
+  for (let i = 0; i < body.length;) {
+    if (kinds[i] === "c" && !near[i]) {
+      let j = i;
+      while (j < body.length && kinds[j] === "c" && !near[j]) j++;
+      const run = body
+        .slice(i, j)
+        .map((_, k) => line(i + k))
+        .join("");
+      html += j - i >= 4 ? `<span class="fold" data-n="${j - i}">${run}</span>` : run;
+      i = j;
+    } else html += line(i++);
+  }
+  const can = (on, attrs, label) => (on ? `<button ${attrs}>${label}</button>` : "");
+  const changed = file.code === "M" || file.code === "R";
+  const tools = `<div class="file-tools">${can(true, 'data-mode="diff" class="on"', "Diff")}${can(changed, 'data-mode="split"', "Side by side")}${can(file.code !== "D", 'data-mode="file"', "Full file")}<span class="gap"></span>${can(!truncated && file.code !== "D", 'data-copy="new"', "Copy file")}${can(!truncated && file.code !== "A", 'data-copy="old"', file.code === "D" ? "Copy deleted file" : "Copy previous version")}</div>`;
+  return `${tools}${note}<pre class="diff">${html}</pre><div class="alt"></div>`;
 }
 
 function renderCommit(c, idx) {
@@ -368,7 +398,7 @@ function renderCommit(c, idx) {
   const counts = { A: 0, M: 0, D: 0, R: 0 };
   c.files.forEach((f) => counts[f.code] !== undefined && counts[f.code]++);
   const rows = c.files
-    .map((f) => {
+    .map((f, i) => {
       f.hash = c.short;
       const [cls, label] = STATUS[f.code] ?? ["modified", f.code];
       const d = describe(c.hash, f);
@@ -380,19 +410,21 @@ function renderCommit(c, idx) {
             : `<div class="fact"><b>${k}:</b> ${v.map((x) => `<code>${esc(x)}</code>`).join(" ")}</div>`,
         )
         .join("");
-      return `<details class="file"><summary><span class="badge ${cls}">${label}</span> <code>${esc(f.path)}</code>${
+      const slash = f.path.lastIndexOf("/") + 1;
+      return `<details class="file" id="f-${c.short}-${i}" data-path="${esc(f.path)}" data-status="${f.code}"><summary><span class="badge ${cls}">${label}</span> <code class="path"><span class="dir">${esc(f.path.slice(0, slash))}</span>${esc(f.path.slice(slash))}</code>${
         f.from ? ` <span class="muted">← ${esc(f.from)}</span>` : ""
       } <span class="stat"><span class="plus">+${f.add}</span> <span class="minus">−${f.del}</span></span></summary>
 <div class="explain">${manual ? `<p class="manual">${md(manual)}</p>` : ""}${d.auto ? `<p>${esc(d.auto)}</p>` : ""}${facts}</div>
 ${renderDiff(f)}</details>`;
     })
     .join("\n");
-  return `<section class="commit" id="c-${c.short}">
+  return `<section class="commit" id="c-${c.short}" data-n="${idx}" data-subject="${esc(c.subject)}">
 <h3><span class="num">${idx}</span> ${esc(c.subject)}</h3>
 <p class="meta"><code>${c.short}</code> · ${c.date} · ${counts.A} added, ${counts.M} modified${counts.R ? `, ${counts.R} renamed` : ""}${counts.D ? `, ${counts.D} deleted` : ""} · <code>git show ${c.short}</code></p>
 ${note.why ? `<div class="why">${md(note.why)}</div>` : ""}
 ${c.body ? `<blockquote>${md(c.body)}</blockquote>` : ""}
 ${note.concepts ? `<div class="concepts"><b>Concepts to learn</b>${md(note.concepts.map((x) => "- " + x).join("\n"))}</div>` : ""}
+<div class="files-head"><b>Files</b><span class="view-switch"><button data-view="tree">Folder tree</button><button data-view="list">List</button></span></div>
 <div class="files">${rows}</div>
 <p class="expand"><button data-toggle>Expand all files</button></p>
 </section>`;
@@ -508,6 +540,9 @@ for (const p of all) {
 <p class="meta">Branch <code>${esc(p.branch)}</code> · ${commits.length} commits · merged in <code>${p.merge.slice(0, 7)}</code></p>
 ${meta.intro ? `<div class="why">${md(meta.intro)}</div>` : ""}
 ${progress ? `<details class="progress"><summary>What this phase delivered (from docs/PROGRESS.md)</summary>${md(progress)}</details>` : ""}
+<h2>Files in this phase</h2>
+<p class="muted">Every file this phase touched, as a folder tree. The badge is the file's state at the end of the phase; the numbers link to each commit that changed it.</p>
+<div class="phase-tree" data-phase-tree></div>
 <h2>Commits in order</h2><ol class="toc">${toc}</ol>
 ${commits.map((c, i) => renderCommit(c, i + 1)).join("\n")}`;
   const file = `phase-${String(p.num).padStart(2, "0")}.html`;

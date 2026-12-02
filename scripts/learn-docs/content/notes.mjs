@@ -96,6 +96,20 @@ export const PHASES = {
     intro:
       "A pure move: no behaviour changes. Feature folders (things users or admins call) now live under `src/modules/`, while infrastructure (config, common, prisma, redis, mail, storage, seed, cli) stays at the top of `src/`. Every relative import was rewritten by a script and the whole test suite was re-run.",
   },
+  13: {
+    title: "Learning guide (these docs)",
+    summary:
+      "A generator that turns the git history into this guide: phases, commits, file trees, diffs, setup and exercises.",
+    intro:
+      "The guide you are reading is generated, not written page by page. `scripts/learn-docs/build.mjs` walks the merge commits on `main`, runs `git show` for every commit and turns the result into static HTML. Hand-written notes (why, concepts, exercises) live next to it in `content/`. The generated `docs/learn/` folder itself is not shown as a diff.",
+  },
+  14: {
+    title: "Folder trees and file views in the guide",
+    summary:
+      "Folder tree per phase and per commit, side-by-side diffs, full-file view and copy buttons.",
+    intro:
+      "Diffs are now generated with full context (`git show -U100000`), so each diff contains the whole file and the page can rebuild both versions in the browser: unified diff with folded unchanged lines, side by side, full file, and copy buttons for the new and previous version. File lists can be shown as a folder tree, and each phase opens with a tree of every file it touched.",
+  },
 };
 
 export const COMMITS = {
@@ -591,5 +605,18 @@ export const COMMITS = {
       "Feature modules vs infrastructure modules",
       "Mechanical refactors verified by tests",
     ],
+  },
+  // ---------------- Phase 13 ----------------
+  "38bf40b": {
+    why: "The generator. `phases()` finds each merge commit on `main` and lists the commits of its branch (`git rev-list M^1..M^2`); `commitInfo()` reads each commit's files, line counts and patch; `describe()` explains a file from its own code (doc comment, routes, exports, tests, SQL); the render functions write one HTML page per phase plus setup and exercises pages. Exercise solutions are cut from the current source by symbol name, so they never drift from the real code.",
+    concepts: [
+      "Scripting git: `rev-list`, `show --numstat`, `--name-status`, `-M` rename detection",
+      "Generating static sites from data",
+      "Keeping docs next to the code they describe",
+    ],
+  },
+  "1965dc5": {
+    why: "The generated output (`docs/learn/`), plus README and PROGRESS entries pointing at it. `docs/learn` is added to `.prettierignore` because it is build output: regenerate it instead of editing it.",
+    concepts: ["Committing generated artifacts (and when not to)"],
   },
 };

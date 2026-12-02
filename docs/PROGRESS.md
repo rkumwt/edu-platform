@@ -4,6 +4,12 @@
 
 All phases in PROMPT.md are built. Remaining before launch: deploy on the Mac mini following `docs/DEPLOYMENT.md`, have the legal pages reviewed, fill in real business details, switch Razorpay to live keys, and check push delivery on the live domain.
 
+## Phase 14: Learning docs file views (done)
+
+- Each phase page starts with a folder tree of every file it touched; the numbers next to a file link to the commits that changed it.
+- Each commit's files can be shown as a folder tree (default) or a flat list.
+- Each file has Diff (unchanged runs folded), Side by side (before/after with line numbers), Full file, Copy file and Copy previous version. Diffs use full context so both versions are rebuilt in the browser without storing them twice.
+
 ## Phase 13: Learning docs (done)
 
 - `scripts/learn-docs/build.mjs` generates `docs/learn/` (static HTML, open `docs/learn/index.html`) from the git history: one page per phase (one page per merged feature branch), every commit with why/concepts notes, every file changed with a description taken from its code, and the full diff.
