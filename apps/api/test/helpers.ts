@@ -15,7 +15,8 @@ export async function resetDatabase(app: INestApplication): Promise<void> {
               admin_invites, audit_logs, subjects, topics, notes, files, questions, tests,
               test_questions, test_attempts, plans, orders, payments, payment_events,
               subscriptions, refunds, referrals, affiliates, point_transactions, settings,
-              leaderboard_entries, user_stats
+              leaderboard_entries, user_stats, push_subscriptions, notification_preferences,
+              notification_broadcasts, reminder_logs
               RESTART IDENTITY CASCADE`,
   );
   app.get(SettingsService, { strict: false }).clearCache();

@@ -1,0 +1,102 @@
+// Web Push: browser subscriptions, per-user preferences, admin broadcasts
+// and a dedupe log so scheduled reminders are sent once.
+
+enum NotificationAudience {
+  all
+  exam
+
+  @@map("notification_audience")
+}
+
+enum BroadcastStatus {
+  queued
+  sending
+  sent
+
+  @@map("broadcast_status")
+}
+
+/// One row per browser/device that allowed notifications. The endpoint is
+/// the push service URL (FCM, Mozilla, Apple…) and is unique per browser.
+/// Rows are deleted when the push service answers 404/410 (unsubscribed).
+model PushSubscription {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  endpoint      String    @unique
+  /// Browser's ECDH public key and auth secret (base64url), used to encrypt payloads.
+  p256dh        String
+  auth          String
+  userAgent     String?   @map("user_agent")
+  lastSuccessAt DateTime? @map("last_success_at") @db.Timestamptz(3)
+  /// Consecutive failures other than 404/410; the row is dropped after a few.
+  failureCount  Int       @default(0) @map("failure_count")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// Missing row = every category on (DEFAULT_NOTIFICATION_PREFERENCES).
+model NotificationPreference {
+  userId        String  @id @map("user_id") @db.Uuid
+  announcements Boolean @default(true)
+  testReminders Boolean @default(true) @map("test_reminders")
+  planExpiry    Boolean @default(true) @map("plan_expiry")
+  pointsExpiry  Boolean @default(true) @map("points_expiry")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+/// A notification an admin sent, with delivery counters.
+model NotificationBroadcast {
+  id          String               @id @default(uuid(7)) @db.Uuid
+  title       String
+  body        String
+  url         String?
+  audience    NotificationAudience
+  examId      String?              @map("exam_id") @db.Uuid
+  status      BroadcastStatus      @default(queued)
+  /// Users targeted (with at least one subscription).
+  recipients  Int                  @default(0)
+  /// Individual push messages accepted / rejected by push services.
+  delivered   Int                  @default(0)
+  failed      Int                  @default(0)
+  sentById    String?              @map("sent_by_id") @db.Uuid
+  completedAt DateTime?            @map("completed_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam   Exam? @relation(fields: [examId], references: [id], onDelete: Restrict)
+  sentBy User? @relation("BroadcastsSent", fields: [sentById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("notification_broadcasts")
+}
+
+/// "This reminder was sent": (kind, reference, user) is unique, so the hourly
+/// reminder job can run any number of times without repeating itself.
+model ReminderLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  /// test_opening | plan_expiry | points_expiry
+  kind        String
+  /// Test id, subscription id or point lot id.
+  referenceId String   @map("reference_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, referenceId, userId])
+  @@index([createdAt])
+  @@map("reminder_logs")
+}

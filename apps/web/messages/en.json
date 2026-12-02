@@ -30,7 +30,8 @@
     "pricing": "Plans",
     "orders": "Orders & plan",
     "refer": "Refer & earn",
-    "points": "Points"
+    "points": "Points",
+    "scan": "Scan QR login"
   },
   "Home": {
     "title": "Prepare smarter for RPSC & DoIT technical exams",
@@ -141,7 +142,12 @@
     "PLAN_NOT_FOUND": "This plan isn't available.",
     "INVALID_SIGNATURE": "Payment verification failed. If money was taken, it will be confirmed automatically.",
     "GATEWAY_UNAVAILABLE": "Payment service is unavailable. Please try again.",
-    "GATEWAY_ERROR": "Payment service error. Please try again."
+    "GATEWAY_ERROR": "Payment service error. Please try again.",
+    "QR_EXPIRED": "This QR code has expired. Refresh the page on your computer and scan again.",
+    "QR_ALREADY_USED": "This QR code was already used.",
+    "QR_INVALID": "This sign-in request is no longer valid. Please try again.",
+    "PUSH_DISABLED": "Notifications aren't available right now.",
+    "PUSH_ENDPOINT_REJECTED": "This browser's notification service isn't supported."
   },
   "Onboarding": {
     "title": "Let's set up your preparation",
@@ -613,5 +619,101 @@
   "Legal": {
     "updated": "Last updated: {date}",
     "englishOnly": ""
+  },
+  "Offline": {
+    "title": "You're offline",
+    "body": "Check your internet connection. Pages you've opened before may still work.",
+    "retry": "Try again"
+  },
+  "Install": {
+    "title": "Install the app",
+    "body": "Add RPSC Exam Prep to your home screen for quick access and test reminders.",
+    "iosBody": "On iPhone: tap <share></share> Share, then “Add to Home Screen”. Notifications work once it's installed.",
+    "install": "Install",
+    "notNow": "Not now"
+  },
+  "Notifications": {
+    "title": "Notifications",
+    "description": "Get test reminders and important updates on this device, even when the site is closed.",
+    "turnOn": "Turn on for this device",
+    "turnOff": "Turn off for this device",
+    "sendTest": "Send a test",
+    "testSent": "Test notification sent",
+    "enabled": "Notifications turned on",
+    "disabled": "Notifications turned off for this device",
+    "permissionDenied": "Notifications were blocked. Allow them in your browser's site settings.",
+    "onThisDevice": "On for this device ({count, plural, one {# device} other {# devices}} in total).",
+    "offThisDevice": "Off on this device.",
+    "blocked": "Notifications are blocked for this site. Allow them in your browser's site settings, then reload.",
+    "unsupported": "This browser doesn't support notifications.",
+    "iosInstall": "On iPhone and iPad, add this site to your home screen first, then turn notifications on from the installed app.",
+    "noServiceWorker": "Notifications need the installed app or the live site (not available on the development server).",
+    "serverOff": "Notifications aren't set up on this server yet.",
+    "categories": "What to send",
+    "category": {
+      "announcements": {
+        "label": "Announcements",
+        "hint": "New tests, results and important news from the team."
+      },
+      "testReminders": {
+        "label": "Test reminders",
+        "hint": "When a scheduled mock test for your exams is about to open."
+      },
+      "planExpiry": {
+        "label": "Plan expiry",
+        "hint": "A few days before your plan ends."
+      },
+      "pointsExpiry": {
+        "label": "Points expiry",
+        "hint": "Before your reward points expire."
+      }
+    }
+  },
+  "QrLogin": {
+    "cta": "Log in with QR code",
+    "title": "Log in with QR code",
+    "subtitle": "Scan with your phone where you're already signed in.",
+    "qrAlt": "QR code to log in",
+    "expiresIn": "New code in {seconds}s",
+    "step1": "Open RPSC Exam Prep on your phone and sign in.",
+    "step2": "Go to the menu → “Scan QR login”, or point your phone camera at the code.",
+    "step3": "Check the computer details and tap Approve.",
+    "scanned": "Scanned. Approve on your phone to continue.",
+    "signingIn": "Signing you in…",
+    "rejected": "The request was declined on your phone.",
+    "paused": "The code expired.",
+    "reload": "Show a new code",
+    "failed": "Couldn't load a QR code. Check your connection.",
+    "rateLimited": "Too many codes requested. Wait a few minutes and try again.",
+    "usePassword": "Use email and password instead"
+  },
+  "QrApprove": {
+    "title": "Log in on a computer?",
+    "subtitle": "Someone is asking to sign in to your account with a QR code.",
+    "device": "Device",
+    "ip": "IP address",
+    "time": "Requested at",
+    "fromIp": "IP address {ip}",
+    "warning": "Only approve if you are signing in on this computer yourself, right now. Never approve a code someone sent you.",
+    "approve": "Approve",
+    "reject": "Deny",
+    "approvedTitle": "Approved",
+    "approvedBody": "{device} is now signed in to your account. You can sign it out any time from Settings → Active sessions.",
+    "rejectedTitle": "Request denied",
+    "rejectedBody": "The computer was not signed in.",
+    "expiredTitle": "Code expired",
+    "expiredBody": "This QR code has expired or was already used. Refresh the page on your computer and scan again.",
+    "errorTitle": "Something went wrong",
+    "toDashboard": "Go to dashboard"
+  },
+  "QrScan": {
+    "title": "Scan QR login",
+    "subtitle": "Sign in on a computer by scanning the QR code on its login page.",
+    "start": "Open camera",
+    "camera": "Camera preview",
+    "hint": "Point your camera at the QR code on the computer screen.",
+    "unsupported": "This browser can't scan codes. Open your phone's camera app and point it at the QR code instead.",
+    "denied": "Camera access was blocked. Allow it in your browser settings, or use your phone's camera app.",
+    "foreign": "That isn't an RPSC Exam Prep login code."
   }
 }

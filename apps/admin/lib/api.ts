@@ -92,7 +92,15 @@ export async function apiPage<T>(path: string): Promise<ApiPage<T>> {
 
 /** Human message for an error (admin UI is English). */
 export function errorMessage(err: unknown): string {
-  if (err instanceof ApiRequestError)
-    return err.status >= 500 ? "Something went wrong. Please try again." : err.message;
+  if (err instanceof ApiRequestError) {
+    if (err.status >= 500) return "Something went wrong. Please try again.";
+    // Validation errors: name the first offending field instead of a generic line.
+    const first = Array.isArray(err.details)
+      ? (err.details[0] as { path?: string; message?: string } | undefined)
+      : undefined;
+    if (err.code === "VALIDATION_ERROR" && first?.message)
+      return first.path ? `${first.path}: ${first.message}` : first.message;
+    return err.message;
+  }
   return "Something went wrong. Please try again.";
 }

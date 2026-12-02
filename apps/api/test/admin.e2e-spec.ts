@@ -1,4 +1,5 @@
 import { type INestApplication } from "@nestjs/common";
+import { PERMISSION_KEYS } from "@repo/types";
 import request from "supertest";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { createTestApp } from "./create-app.js";
@@ -34,7 +35,7 @@ describe("Admin access control (e2e)", () => {
     const me = (await root.agent.get("/api/v1/admin/auth/me").expect(200)).body.data;
     expect(me.role).toMatchObject({ name: "Super Admin", isSystem: true });
     expect(me.permissions).toContain("admins.manage");
-    expect(me.permissions).toHaveLength(13);
+    expect(me.permissions).toHaveLength(PERMISSION_KEYS.length);
     expect(me).toMatchObject({ twoFactorEnabled: true, examIds: null });
     const profile = await prisma.adminProfile.findUniqueOrThrow({ where: { userId: root.userId } });
     expect(profile.status).toBe("active");

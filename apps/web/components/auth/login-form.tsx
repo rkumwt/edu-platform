@@ -3,6 +3,7 @@
 import { loginSchema, type MeDto } from "@repo/types";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
+import { QrCode } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { FormField } from "@/components/form-field";
@@ -40,6 +41,12 @@ export function LoginForm({ next, initialError }: { next: string; initialError?:
     <>
       <FormAlert message={formError ?? (initialError ? toMessage(initialError) : null)} />
       <GoogleButton next={next} />
+      {/* Desktop convenience: approve from the phone that's already signed in. */}
+      <Button variant="outline" asChild className="hidden sm:inline-flex">
+        <Link href={`/login/qr?next=${encodeURIComponent(next)}`}>
+          <QrCode /> {t("QrLogin.cta")}
+        </Link>
+      </Button>
       <OrDivider label={t("Common.or")} />
       <form onSubmit={onSubmit} className="grid gap-4" noValidate>
         <FormField id="email" label={t("Auth.email")} error={fieldError("email")}>

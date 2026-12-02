@@ -46,7 +46,7 @@ test("sign up → onboard → verify email → edit profile → sign out → sig
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/en\/settings$/);
-  await expect(page.getByText("This device")).toBeVisible();
+  await expect(page.getByText("This device", { exact: true })).toBeVisible();
 });
 
 test("forgot password → reset via email → sign in with the new password", async ({ page }) => {

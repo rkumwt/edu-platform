@@ -10,3 +10,4 @@ export * from "./commerce.js";
 export * from "./rewards.js";
 export * from "./leaderboard.js";
 export * from "./marketing.js";
+export * from "./notifications.js";

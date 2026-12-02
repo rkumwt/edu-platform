@@ -8,6 +8,7 @@ import {
   CreditCard,
   Gift,
   Coins,
+  ScanQrCode,
 } from "lucide-react";
 
 /** `soon` items are shown (so students see what's coming) but disabled. */
@@ -21,4 +22,5 @@ export const NAV_ITEMS = [
   { href: "/dashboard/refer", key: "refer", icon: Gift },
   { href: "/dashboard/points", key: "points", icon: Coins },
   { href: "/leaderboard", key: "leaderboard", icon: Trophy },
+  { href: "/scan", key: "scan", icon: ScanQrCode },
 ] as const;

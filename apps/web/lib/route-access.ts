@@ -12,6 +12,8 @@ export const PROTECTED_PREFIXES = [
   "/notes",
   "/files",
   "/checkout",
+  "/qr",
+  "/scan",
 ];
 /** Signed-in users are sent away from these to their dashboard. */
 export const GUEST_ONLY = ["/login", "/register"];

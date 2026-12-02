@@ -4,6 +4,7 @@ import { Toaster } from "@repo/ui/components/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { AuthEvents } from "./auth-events";
+import { ServiceWorker } from "./pwa/service-worker";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   // One QueryClient per browser tab (useState keeps it across re-renders,
@@ -18,9 +19,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      <AuthEvents />
-      {children}
-      <Toaster richColors position="top-center" />
+      <ServiceWorker>
+        <AuthEvents />
+        {children}
+        <Toaster richColors position="top-center" />
+      </ServiceWorker>
     </QueryClientProvider>
   );
 }

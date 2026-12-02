@@ -1,5 +1,9 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { generateVAPIDKeys } from "web-push";
+
+/** Fresh Web Push keys per run; push e2e delivers to a local HTTP endpoint. */
+const vapid = generateVAPIDKeys();
 
 /** Uses the docker-compose Postgres, but a separate database so dev data is never touched. */
 export const E2E_DATABASE_URL =
@@ -24,4 +28,7 @@ export const E2E_ENV = {
   GOOGLE_CLIENT_ID: "e2e-client-id",
   GOOGLE_CLIENT_SECRET: "e2e-client-secret",
   GOOGLE_CALLBACK_URL: "http://localhost:4000/api/v1/auth/google/callback",
+  VAPID_PUBLIC_KEY: vapid.publicKey,
+  VAPID_PRIVATE_KEY: vapid.privateKey,
+  VAPID_SUBJECT: "mailto:e2e@example.com",
 };

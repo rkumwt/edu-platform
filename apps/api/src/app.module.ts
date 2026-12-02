@@ -18,6 +18,8 @@ import { ExamsModule } from "./exams/exams.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { ContactModule } from "./contact/contact.module.js";
 import { LeaderboardsModule } from "./leaderboards/leaderboards.module.js";
+import { NotificationsModule } from "./notifications/notifications.module.js";
+import { QrLoginModule } from "./qr-login/qr-login.module.js";
 import { PaymentsModule } from "./payments/payments.module.js";
 import { SubscriptionsModule } from "./subscriptions/subscriptions.module.js";
 import { UsersModule } from "./users/users.module.js";
@@ -47,6 +49,8 @@ export const DEV_SKIP_THROTTLE_HEADER = "x-dev-skip-throttle";
         ],
         // e2e suites log in many times per minute; only NODE_ENV=test can skip.
         skipIf: (ctx) => {
+          // WebSocket events (QR login) have their own per-IP limits in Redis.
+          if (ctx.getType() !== "http") return true;
           const headers = ctx.switchToHttp().getRequest<Request>().headers;
           if (config.isTest) return !headers[E2E_THROTTLE_HEADER];
           return config.get("NODE_ENV") === "development" && !!headers[DEV_SKIP_THROTTLE_HEADER];
@@ -63,6 +67,8 @@ export const DEV_SKIP_THROTTLE_HEADER = "x-dev-skip-throttle";
     PaymentsModule,
     LeaderboardsModule,
     ContactModule,
+    NotificationsModule,
+    QrLoginModule,
     HealthModule,
   ],
   providers: [

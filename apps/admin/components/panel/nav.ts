@@ -23,6 +23,7 @@ import {
   AtSign,
   Trophy,
   Globe,
+  BellRing,
 } from "lucide-react";
 
 export interface NavItem {
@@ -97,6 +98,17 @@ export const NAV: NavSection[] = [
         label: "Referral & points settings",
         icon: SlidersHorizontal,
         requires: ["settings.manage"],
+      },
+    ],
+  },
+  {
+    title: "Engagement",
+    items: [
+      {
+        href: "/notifications",
+        label: "Notifications",
+        icon: BellRing,
+        requires: ["notifications.send"],
       },
     ],
   },

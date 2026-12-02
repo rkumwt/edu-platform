@@ -15,6 +15,10 @@ export const PERMISSIONS = {
   "points.adjust": { group: "Rewards", description: "Manually adjust points balances" },
   "referrals.approve": { group: "Rewards", description: "Approve or reject flagged referrals" },
   "affiliates.manage": { group: "Rewards", description: "Manage affiliate promo codes" },
+  "notifications.send": {
+    group: "Engagement",
+    description: "Send push notifications to students",
+  },
   "audit.read": { group: "Administration", description: "View the admin activity log" },
   "admins.manage": {
     group: "Administration",
