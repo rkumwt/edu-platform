@@ -4,6 +4,17 @@
 
 All phases in PROMPT.md are built. Remaining before launch: deploy on the Mac mini following `docs/DEPLOYMENT.md`, have the legal pages reviewed, fill in real business details, switch Razorpay to live keys, and check push delivery on the live domain.
 
+## Phase 13: Learning docs (done)
+
+- `scripts/learn-docs/build.mjs` generates `docs/learn/` (static HTML, open `docs/learn/index.html`) from the git history: one page per phase (one page per merged feature branch), every commit with why/concepts notes, every file changed with a description taken from its code, and the full diff.
+- `setup.html`: rebuilding the project from scratch (tools, env files, Docker services, migrations, seeders, dev servers, tests, production).
+- `exercises.html`: 32 hands-on exercises with hints and solutions that pull the real code from the repo.
+- Hand-written notes live in `scripts/learn-docs/content/` (`notes.mjs` keyed by short commit hash, `exercises.mjs`). Re-run `node scripts/learn-docs/build.mjs` after new commits; `docs/learn` is generated and ignored by Prettier.
+
+## Phase 12: Modules folder (done)
+
+- API feature modules moved into `apps/api/src/modules/` (admin, auth, contact, content, exams, health, leaderboards, notifications, payments, qr-login, rewards, subscriptions, users). Infrastructure (config, common, prisma, redis, mail, storage, seed, cli) stays at the top of `src`.
+
 ## Phase 11: Production deployment (done)
 
 **Done**

@@ -186,6 +186,10 @@ Without these, the Google routes return 503 and everything else works.
 
 The whole stack runs in Docker on one machine and is exposed only through a Cloudflare Tunnel. Step-by-step guide for the Mac mini: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
+## Learning guide
+
+`docs/learn/index.html` explains how the project was built, commit by commit, with a from-scratch setup guide and hands-on exercises. Regenerate it after new commits with `node scripts/learn-docs/build.mjs`.
+
 ```bash
 cp .env.production.example .env.production   # fill in DOMAIN, TUNNEL_ID, secrets, SMTP, Razorpay
 ./scripts/prod.sh tunnel-config              # deploy/cloudflared/config.yml
