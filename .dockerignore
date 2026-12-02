@@ -1,0 +1,27 @@
+# Keep the build context small and secret-free.
+**/node_modules
+**/.next
+**/dist
+**/dist-cli
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+**/next-env.d.ts
+apps/api/storage
+apps/api/src/generated
+.git
+.claude
+backups
+deploy/cloudflared/*.json
+deploy/cloudflared/cert.pem
+
+# Real env files never go into an image (examples are fine).
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+**/.DS_Store
+*.log

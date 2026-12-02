@@ -1,6 +1,6 @@
 # Local development infrastructure.
-# Apps run on the host with `pnpm dev` (fast reload). Containers for api/web/admin
-# and cloudflared are added with production Dockerfiles in Phase 11.
+# Apps run on the host with `pnpm dev` (fast reload). The production stack
+# (api/web/admin images, cloudflared, backups) is docker-compose.prod.yml.
 #
 # File storage has no container: the API's storage adapter writes to local disk
 # in dev (STORAGE_DRIVER=local) and can be switched to AWS S3 (STORAGE_DRIVER=s3).
