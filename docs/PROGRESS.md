@@ -1,8 +1,45 @@
 # Progress
 
-## Next: Phase 4 (admin access control and admin panel)
+## Next: Phase 5 (content and tests)
 
-Roles/permissions/admin profiles/invites/audit log tables, `@RequirePermissions()` + exam scopes, invite → set password → mandatory TOTP 2FA, admin login, audit interceptor; admin app with login/2FA, permission-aware sidebar, admins, roles, users, activity log.
+Subjects/topics, notes, PDFs, question bank (CSV/Excel import), tests and attempts; draft → in_review → published workflow honouring `content.manage` / `content.publish` and exam scopes (`assertExamAccess`, `examScopeWhere`); admin content UI; web exam pages, test-taking UI, results and ranks.
+
+## Phase 4: Admin access control and admin panel (done)
+
+**Schema** (two migrations, SQL reviewed):
+
+- `add_session_audience` — `refresh_tokens.audience` (`user` | `admin`) + index. Existing sessions default to `user`.
+- `create_admin_access_control` — `admin.prisma`: roles (is_system), permissions, role_permissions, admin_profiles (role, invited_by, status, encrypted TOTP secret, last TOTP step, last_login_at), admin_exam_scopes (none = all exams), admin_invites (token hash, 48 h, exam ids), audit_logs (admin, action, entity, before/after JSON, ip, user agent, request id).
+
+**Permissions:** keys + system roles defined once in `packages/types/src/permissions.ts` (13 keys: the spec's 12 + `audit.read`). Seeder `permissions-and-roles` syncs keys and the 5 built-in roles on every `db:seed`; built-in roles are read-only in the UI.
+
+**Admin auth (API, `/api/v1/admin/*`):**
+
+- Separate audience: admin access tokens (`typ: admin-access`), cookies (`admin_access_token`, `admin_refresh_token` scoped to `/api/v1/admin/auth`, `admin_has_session`), sessions. Student tokens can't reach admin APIs and vice versa.
+- Login = password → short-lived challenge JWT → TOTP code → session. No Google.
+- Invite → `/invite?token=` (48 h, single use, one open invite per email) → name + password → setup JWT → `2fa/setup` (QR rendered server-side) → `2fa/verify` → active + signed in. Existing student emails are upgraded to admin.
+- TOTP: otplib, ±1 step drift, codes single-use (`last_totp_step`, atomic update). Secrets AES-256-GCM encrypted with `TWO_FACTOR_ENCRYPTION_KEY`.
+- Every admin request re-checks session, status, 2FA and loads the role's permissions fresh → role changes and deactivation apply immediately.
+- `@AdminController()` (guards + audit), `@RequirePermissions()`, `PermissionsGuard`, `@AdminPublic()`, `@CurrentAdmin()`, exam-scope helpers.
+- Rules: no changing your own role/scopes/status, no editing a role you hold, no granting permissions you lack (roles, invites, role changes), no acting on an admin above you, last active Super Admin can't be demoted or deactivated, built-in roles can't be edited/deleted, roles in use can't be deleted.
+- `AuditInterceptor` records every successful admin write (handler-named actions, before/after, credentials redacted); sign-ins, failed logins, failed 2FA and logouts are audited explicitly.
+- First Super Admin: `pnpm --filter @repo/api cli admin:invite-super you@example.com` (prints and emails the invite link).
+
+**Admin APIs:** `auth/*` (login, otp, invites, 2fa, refresh, logout, me, sessions, password with TOTP), `admins` (list, invites, role, exam scopes, deactivate/reactivate), `roles` (+ permission catalog), `users` (search by name/email/username/phone/RPX id, detail, edit, block/unblock → sessions revoked), `audit-logs` (filters), `exams`.
+
+**Admin app (`apps/admin`):** login with TOTP step, invite acceptance, 2FA setup (QR + manual key), silent refresh, permission-aware sidebar (Content Manager sees only content items), dashboard (role/permissions), `/admins`, `/roles`, `/roles/new`, `/roles/[id]`, `/users`, `/users/[publicId]`, `/activity-log`, `/account/security`. Proxy redirects; whole app noindex.
+
+**Tests:** 113 API unit (incl. TOTP replay/drift, secret box, permissions guard, exam scopes, privilege rules, redaction, session audiences) + 57 API e2e (13 admin: bootstrap, TOTP login + replay, audience separation, Content Manager scope + audit trail, escalation rules, built-in roles, last Super Admin, deactivation, invites, student management). Admin app: 7 unit + Playwright e2e of the "done when" (CLI bootstrap → invite Content Manager → 2FA enrolment in the browser → content-only menu → TOTP sign-in → actions in the activity log).
+
+**Decisions / notes**
+
+- Content menu items are visible but disabled ("soon") until Phase 5.
+- Throttling for admin login/OTP is per IP (5/min) on top of single-use codes.
+- Lost authenticator: re-invite the admin (reset 2FA) — a self-service recovery-codes flow can come later.
+- Back up `TWO_FACTOR_ENCRYPTION_KEY`; losing/changing it forces every admin to re-enrol.
+- `audit_logs` has `updated_at` only for the global convention; rows are never updated.
+- Playwright admin e2e writes to the dev database (unique emails).
+- `.claude/launch.json` now picks Node 24 from `~/.nvm` if present.
 
 ## Phase 3: Web app foundation (done)
 

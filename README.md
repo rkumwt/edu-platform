@@ -98,6 +98,19 @@ Web tests: `pnpm --filter @repo/web test` (unit) and `pnpm --filter @repo/web te
 
 API e2e tests (`test:e2e`) need `docker compose up -d`. They use a separate `edu_test` database (created and migrated automatically) and Redis DB 1, so they never touch dev data.
 
+## Admin panel
+
+Bootstrap the first Super Admin (prints and emails a 48-hour invite link):
+
+```bash
+pnpm --filter @repo/api db:seed
+pnpm --filter @repo/api cli admin:invite-super you@example.com
+```
+
+Open the link at http://localhost:3001, set a password, scan the QR code with an authenticator app (Google Authenticator, 1Password, …) and enter the code. Then invite other admins from **Admins**. Every admin sign-in is password + 6-digit code. `TWO_FACTOR_ENCRYPTION_KEY` in `apps/api/.env` encrypts 2FA secrets; back it up.
+
+Admin e2e: `pnpm --filter @repo/admin test:e2e`.
+
 ## Google sign-in (optional)
 
 1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID → **Web application**.
