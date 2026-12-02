@@ -9,6 +9,15 @@
         "setopt null_glob; for d in \"$HOME\"/.nvm/versions/node/v24*/bin; do PATH=\"$d:$PATH\"; done; pnpm dev"
       ],
       "port": 3000
+    },
+    {
+      "name": "prod-web",
+      "runtimeExecutable": "/bin/zsh",
+      "runtimeArgs": [
+        "-c",
+        "setopt null_glob; for d in \"$HOME\"/.nvm/versions/node/v24*/bin; do PATH=\"$d:$PATH\"; done; (pnpm --filter @repo/api start &) ; pnpm --filter @repo/web start"
+      ],
+      "port": 3000
     }
   ]
 }

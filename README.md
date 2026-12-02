@@ -99,6 +99,12 @@ Web tests: `pnpm --filter @repo/web test` (unit) and `pnpm --filter @repo/web te
 
 API e2e tests (`test:e2e`) need `docker compose up -d`. They use a separate `edu_test` database (created and migrated automatically) and Redis DB 1, so they never touch dev data.
 
+## Public site and SEO
+
+Business details shown in the footer, contact page, policies and structured data come from `apps/web/.env` (`NEXT_PUBLIC_BUSINESS_NAME`, `NEXT_PUBLIC_LEGAL_NAME`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_SUPPORT_PHONE`, `NEXT_PUBLIC_BUSINESS_ADDRESS`, `NEXT_PUBLIC_REFUND_DAYS`); fill them in before connecting real payments. Contact form messages go to `CONTACT_EMAIL` (API env; Mailpit in dev). Exam page summaries, patterns and FAQs are edited in admin under **Content → Exam pages**.
+
+`/sitemap.xml` lists every public page in both languages. `/robots.txt` blocks all crawling unless `NEXT_PUBLIC_SITE_URL` starts with `https://`, so staging and local builds stay out of search engines.
+
 ## Admin panel
 
 Bootstrap the first Super Admin (prints and emails a 48-hour invite link):
