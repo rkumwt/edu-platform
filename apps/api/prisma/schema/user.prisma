@@ -46,6 +46,10 @@ model User {
   refreshTokens      RefreshToken[]
   verificationTokens VerificationToken[]
   targetExams        UserTargetExam[]
+  adminProfile       AdminProfile?       @relation("AdminProfileUser")
+  adminsInvited      AdminProfile[]      @relation("AdminInvitedBy")
+  adminInvitesSent   AdminInvite[]       @relation("AdminInviteSentBy")
+  auditLogs          AuditLog[]          @relation("AuditLogAdmin")
 
   @@index([referredByUserId])
   @@map("users")
