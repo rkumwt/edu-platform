@@ -16,6 +16,8 @@ const devanagari = Noto_Sans_Devanagari({
   weight: ["400", "500", "600", "700"],
   variable: "--font-devanagari",
   display: "swap",
+  // Not preloaded: English pages never need it, and it's the largest font file.
+  preload: false,
 });
 
 export function generateStaticParams() {

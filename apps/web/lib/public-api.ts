@@ -1,8 +1,8 @@
 import type { LeaderboardDto, LeaderboardPeriod, PublicProfileDto } from "@repo/types";
 import { serverApiUrl } from "./api/config";
 
-/** Public, cacheable reads for server components. null = not found. */
-async function getPublic<T>(path: string, revalidate: number): Promise<T | null> {
+/** Public, cacheable reads for server components (no cookies, so pages stay static/ISR). null = not found. */
+export async function getPublic<T>(path: string, revalidate: number): Promise<T | null> {
   const res = await fetch(`${serverApiUrl()}${path}`, {
     next: { revalidate },
     signal: AbortSignal.timeout(5000),

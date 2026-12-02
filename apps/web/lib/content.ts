@@ -1,3 +1,4 @@
+import type { ExamFaq, ExamPatternRow } from "@repo/types";
 /** Shapes returned by the public content / tests endpoints (web-side view). */
 export interface ExamOverview {
   id: string;
@@ -12,6 +13,10 @@ export interface ExamOverview {
     topics: { id: string; name: string; nameHi: string }[];
   }[];
   counts: { notes: number; files: number; tests: number };
+  summary: string | null;
+  summaryHi: string | null;
+  pattern: ExamPatternRow[];
+  faqs: ExamFaq[];
 }
 export interface NoteListItem {
   id: string;

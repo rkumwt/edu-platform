@@ -37,7 +37,32 @@
     "subtitle": "Bilingual notes, timed mock tests with negative marking, and state-wide ranks.",
     "cta": "Start free",
     "examsTitle": "Exams we cover",
-    "examsMore": "More exams will be added over time."
+    "ctaSecondary": "Browse exams",
+    "featuresTitle": "Everything you need to prepare",
+    "f1Title": "Real exam feel",
+    "f1Body": "Timed mock tests with negative marking, a question palette and mark-for-review — just like the real paper.",
+    "f2Title": "Hindi and English",
+    "f2Body": "Every question, explanation and note in both languages. Switch any time.",
+    "f3Title": "State-wide ranks",
+    "f3Body": "See where you stand after every test, and climb the weekly and monthly leaderboards.",
+    "f4Title": "Notes and PDFs",
+    "f4Body": "Topic-wise notes written for these exams, with downloadable PDFs.",
+    "howTitle": "How it works",
+    "h1": "Create a free account and pick your exam.",
+    "h2": "Take free mock tests and read free notes.",
+    "h3": "Check your rank and solutions, then upgrade for the full series.",
+    "examCta": "Syllabus, pattern & free tests",
+    "faqTitle": "Frequently asked questions",
+    "q1": "Is RPSC Exam Prep free?",
+    "a1": "You can start free: free mock tests and notes are open to every registered student. Plans unlock the full test series and premium notes.",
+    "q2": "Which exams do you cover?",
+    "a2": "RPSC Programmer, RPSC Assistant Computer Programmer and DoIT Informatics Assistant. More technical exams will be added.",
+    "q3": "Can I study in Hindi?",
+    "a3": "Yes. All content is available in Hindi and English, and you can switch the language any time.",
+    "q4": "How do I pay?",
+    "a4": "Securely through Razorpay with UPI, debit/credit cards, net banking or wallets. You get a receipt by email.",
+    "finalTitle": "Start preparing today",
+    "finalBody": "Free account, free mock tests. No card needed."
   },
   "Auth": {
     "email": "Email",
@@ -224,7 +249,21 @@
     "leaderboard": "Leaderboards",
     "leaderboardExam": "{exam} leaderboard",
     "profile_public": "{name} (@{username})",
-    "profilePrivate": "@{username}"
+    "profilePrivate": "@{username}",
+    "about": "About us",
+    "exams": "Exams we cover",
+    "contact": "Contact us",
+    "privacy": "Privacy policy",
+    "terms": "Terms of use",
+    "refund": "Refund & cancellation policy",
+    "homeDesc": "Bilingual notes, timed mock tests with negative marking and state-wide ranks for RPSC Programmer, Assistant Computer Programmer and DoIT Informatics Assistant exams.",
+    "aboutDesc": "Why we built RPSC Exam Prep and how we help Rajasthan's technical exam aspirants prepare in Hindi and English.",
+    "examsDesc": "RPSC and DoIT technical exams covered: syllabus, exam pattern, free mock tests and notes.",
+    "examDesc": "{exam}: syllabus, exam pattern, free mock tests and notes in Hindi and English.",
+    "contactDesc": "Questions about plans, payments or content? Write to us and we'll reply by email.",
+    "pricingDesc": "Simple plans for full mock test series and premium notes. Pay securely with UPI, cards or net banking.",
+    "leaderboardDesc": "Weekly, monthly and all-time state-wide leaderboards for Rajasthan technical exams.",
+    "legalDesc": "{title} for RPSC Exam Prep."
   },
   "Validation": {
     "fullName": "Enter your full name (2–80 characters).",
@@ -259,7 +298,15 @@
     "premiumTitle": "This is premium content",
     "premiumBody": "Subscribe to a plan to unlock premium tests, notes and PDFs.",
     "otherLanguage": "Also available in {language}",
-    "seePlans": "See plans"
+    "seePlans": "See plans",
+    "pattern": "Exam pattern",
+    "patternNote": "Indicative only — always check the latest official notification.",
+    "faq": "Frequently asked questions",
+    "startFree": "Start free",
+    "allExams": "Exams",
+    "home": "Home",
+    "freeTests": "Free mock tests",
+    "leaderboard": "Leaderboard"
   },
   "Tests": {
     "title": "Mock tests",
@@ -503,5 +550,68 @@
     "notRanked": "—",
     "streak": "{count, plural, =0 {No streak} one {# day streak} other {# day streak}}",
     "viewProfile": "View my public profile"
+  },
+  "ExamsList": {
+    "title": "Exams we cover",
+    "subtitle": "Pick your exam to see the syllabus, pattern and free mock tests.",
+    "view": "View exam"
+  },
+  "About": {
+    "title": "About RPSC Exam Prep",
+    "lead": "We help aspirants of Rajasthan's technical government exams prepare with focused, bilingual material and honest practice.",
+    "whyTitle": "Why we built this",
+    "why": "Most test series for these exams are English-only, generic, or don't show where you really stand. We wanted exam-specific notes and mock tests in Hindi and English, with negative marking and ranks that reflect the real competition.",
+    "offerTitle": "What you get",
+    "o1": "Timed mock tests that follow the exam's marking scheme",
+    "o2": "Detailed solutions and explanations in both languages",
+    "o3": "Topic-wise notes and downloadable PDFs",
+    "o4": "Ranks on every test and state-wide leaderboards",
+    "valuesTitle": "Our promise",
+    "values": "Accurate content reviewed before it's published, fair pricing with no hidden charges, and your data kept private — you control what appears on your public profile.",
+    "cta": "Contact us"
+  },
+  "Contact": {
+    "title": "Contact us",
+    "subtitle": "We usually reply within one working day.",
+    "name": "Your name",
+    "email": "Email",
+    "phone": "Phone (optional)",
+    "topic": "Topic",
+    "message": "Message",
+    "send": "Send message",
+    "sending": "Sending…",
+    "sent": "Thanks! Your message has been sent. We'll reply to {email}.",
+    "another": "Send another message",
+    "topics": {
+      "general": "General question",
+      "payment": "Payment or plan",
+      "technical": "Technical problem",
+      "content": "Error in a question or note",
+      "other": "Other"
+    },
+    "direct": "Or write to us directly",
+    "emailUs": "Email",
+    "phoneUs": "Phone",
+    "address": "Address",
+    "website": "Leave this field empty"
+  },
+  "Footer": {
+    "about": "About",
+    "exams": "Exams",
+    "pricing": "Pricing",
+    "leaderboard": "Leaderboard",
+    "contact": "Contact",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "refund": "Refunds",
+    "product": "Product",
+    "company": "Company",
+    "legal": "Legal",
+    "rights": "© {year} {name}. All rights reserved.",
+    "disclaimer": "Not affiliated with RPSC, RSMSSB or the Government of Rajasthan."
+  },
+  "Legal": {
+    "updated": "Last updated: {date}",
+    "englishOnly": ""
   }
 }

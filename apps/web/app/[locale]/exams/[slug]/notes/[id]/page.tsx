@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { LockedCard } from "@/components/content/locked-card";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Link } from "@/i18n/navigation";
 import { ApiRequestError } from "@/lib/api/errors";
@@ -68,6 +69,7 @@ export default async function NotePage({ params }: Props) {
           />
         )}
       </main>
+      <SiteFooter />
     </>
   );
 }

@@ -21,7 +21,7 @@ export function UserAvatar({
   return (
     <Avatar className={cn("size-9", className)}>
       {url ? <AvatarImage src={url} alt="" /> : null}
-      <AvatarFallback>{initials(name)}</AvatarFallback>
+      <AvatarFallback className="text-foreground/80">{initials(name)}</AvatarFallback>
     </Avatar>
   );
 }

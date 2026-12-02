@@ -2,6 +2,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@repo/ui/component
 import { Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Link } from "@/i18n/navigation";
 import { getExams } from "@/lib/api/server";
@@ -14,7 +15,9 @@ type Props = { params: Promise<{ locale: "en" | "hi" }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Meta" });
-  return pageMetadata(locale, "/leaderboard", t("leaderboard"));
+  return pageMetadata(locale, "/leaderboard", t("leaderboard"), {
+    description: t("leaderboardDesc"),
+  });
 }
 
 export default async function LeaderboardsIndex({ params }: Props) {
@@ -44,6 +47,7 @@ export default async function LeaderboardsIndex({ params }: Props) {
           ))}
         </div>
       </main>
+      <SiteFooter />
     </>
   );
 }

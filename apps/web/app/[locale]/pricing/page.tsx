@@ -2,6 +2,7 @@ import type { PlanDto } from "@repo/types";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PlanCard } from "@/components/checkout/plan-card";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { serverApiUrl } from "@/lib/api/config";
 import { pageMetadata } from "@/lib/metadata";
@@ -26,7 +27,7 @@ async function plans(): Promise<PlanDto[]> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Meta" });
-  return pageMetadata(locale, "/pricing", t("pricing"));
+  return pageMetadata(locale, "/pricing", t("pricing"), { description: t("pricingDesc") });
 }
 
 export default async function PricingPage({ params }: Props) {
@@ -50,6 +51,7 @@ export default async function PricingPage({ params }: Props) {
         </div>
         <p className="text-sm text-muted-foreground">{t("secure")}</p>
       </main>
+      <SiteFooter />
     </>
   );
 }

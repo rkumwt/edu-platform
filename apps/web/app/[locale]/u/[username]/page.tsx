@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { UserAvatar } from "@/components/dashboard/user-avatar";
 import { ShareButton } from "@/components/leaderboard/share-button";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Link } from "@/i18n/navigation";
 import { localName } from "@/lib/content";
@@ -174,6 +175,7 @@ export default async function PublicProfilePage({ params }: Props) {
           </>
         )}
       </main>
+      <SiteFooter />
     </>
   );
 }
