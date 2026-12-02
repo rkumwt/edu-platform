@@ -1,6 +1,6 @@
 import { type INestApplication } from "@nestjs/common";
 import request from "supertest";
-import { GoogleStrategy } from "../src/auth/google/google.strategy.js";
+import { GoogleStrategy } from "../src/modules/auth/google/google.strategy.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { createTestApp } from "./create-app.js";
 import { FakeGoogleStrategy, fakeGoogleAccounts } from "./fake-google.strategy.js";

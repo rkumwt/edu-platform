@@ -1,6 +1,6 @@
 import { type INestApplication } from "@nestjs/common";
 import { PrismaService } from "../src/prisma/prisma.service.js";
-import { SettingsService } from "../src/rewards/settings.service.js";
+import { SettingsService } from "../src/modules/rewards/settings.service.js";
 import { SeedService } from "../src/seed/seed.service.js";
 
 const MAILPIT_API = "http://localhost:8025/api/v1";

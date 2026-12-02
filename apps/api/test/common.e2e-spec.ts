@@ -12,7 +12,7 @@ import { paginationQuerySchema } from "@repo/types";
 import request from "supertest";
 import { z } from "zod";
 import { E2E_THROTTLE_HEADER } from "../src/app.module.js";
-import { Public } from "../src/auth/decorators/public.decorator.js";
+import { Public } from "../src/modules/auth/decorators/public.decorator.js";
 import { Paginated } from "../src/common/pagination/pagination.js";
 import { createZodDto } from "../src/common/pipes/zod-validation.pipe.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";

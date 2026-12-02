@@ -1,6 +1,6 @@
 import { type INestApplication } from "@nestjs/common";
 import request from "supertest";
-import { AttemptsService } from "../src/content/attempts/attempts.service.js";
+import { AttemptsService } from "../src/modules/content/attempts/attempts.service.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { acceptInvite, bootstrapSuperAdmin, inviteAs, type TestAdmin } from "./admin-helpers.js";
 import { createTestApp } from "./create-app.js";

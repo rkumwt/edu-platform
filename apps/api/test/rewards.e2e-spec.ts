@@ -1,8 +1,8 @@
 import { type INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { PrismaService } from "../src/prisma/prisma.service.js";
-import { PointsService } from "../src/rewards/points.service.js";
-import { ReferralsService } from "../src/rewards/referrals.service.js";
+import { PointsService } from "../src/modules/rewards/points.service.js";
+import { ReferralsService } from "../src/modules/rewards/referrals.service.js";
 import { acceptInvite, bootstrapSuperAdmin, inviteAs, type TestAdmin } from "./admin-helpers.js";
 import { createTestApp } from "./create-app.js";
 import { resetDatabase, uniqueEmail } from "./helpers.js";

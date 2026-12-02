@@ -312,16 +312,18 @@ describe("Admin access control (e2e)", () => {
         }),
       ).toBe(1);
       await expect(
-        app.get((await import("../src/admin/admins/admins.service.js")).AdminsService).deactivate(
-          {
-            userId: "someone-else",
-            permissions: new Set([
-              "admins.manage",
-              ...(await prisma.permission.findMany()).map((p) => p.key),
-            ]),
-          } as never,
-          root.userId,
-        ),
+        app
+          .get((await import("../src/modules/admin/admins/admins.service.js")).AdminsService)
+          .deactivate(
+            {
+              userId: "someone-else",
+              permissions: new Set([
+                "admins.manage",
+                ...(await prisma.permission.findMany()).map((p) => p.key),
+              ]),
+            } as never,
+            root.userId,
+          ),
       ).rejects.toMatchObject({ response: { code: "LAST_SUPER_ADMIN" } });
     });
 

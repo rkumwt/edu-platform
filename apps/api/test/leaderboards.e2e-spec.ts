@@ -1,6 +1,6 @@
 import { type INestApplication } from "@nestjs/common";
 import request from "supertest";
-import { LeaderboardComputeService } from "../src/leaderboards/leaderboard-compute.service.js";
+import { LeaderboardComputeService } from "../src/modules/leaderboards/leaderboard-compute.service.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { acceptInvite, bootstrapSuperAdmin, inviteAs, type TestAdmin } from "./admin-helpers.js";
 import { createTestApp } from "./create-app.js";

@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
 import { type Request } from "express";
 import { Strategy } from "passport-strategy";
-import { type GoogleIdentity } from "../src/auth/google/google.strategy.js";
+import { type GoogleIdentity } from "../src/modules/auth/google/google.strategy.js";
 
 /** code → identity "Google" returns for it. Tests fill this in. */
 export const fakeGoogleAccounts = new Map<string, GoogleIdentity>();

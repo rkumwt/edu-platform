@@ -14,7 +14,7 @@ import { type Response } from "express";
 import { RawResponse } from "../common/decorators/raw-response.decorator.js";
 import { LocalDiskStorageAdapter } from "./adapters/local-disk.adapter.js";
 import { contentDisposition } from "./adapters/s3.adapter.js";
-import { Public } from "../auth/decorators/public.decorator.js";
+import { Public } from "../modules/auth/decorators/public.decorator.js";
 import {
   InvalidStorageKeyError,
   isPublicKey,
