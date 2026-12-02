@@ -16,6 +16,10 @@ import {
   Receipt,
   Tag,
   Undo2,
+  Coins,
+  Gift,
+  Megaphone,
+  SlidersHorizontal,
 } from "lucide-react";
 
 export interface NavItem {
@@ -66,6 +70,25 @@ export const NAV: NavSection[] = [
         requires: ["orders.read"],
       },
       { href: "/refunds", label: "Refunds", icon: Undo2, requires: ["orders.read"] },
+    ],
+  },
+  {
+    title: "Rewards",
+    items: [
+      { href: "/referrals", label: "Referrals", icon: Gift, requires: ["referrals.approve"] },
+      {
+        href: "/affiliates",
+        label: "Affiliates",
+        icon: Megaphone,
+        requires: ["affiliates.manage"],
+      },
+      { href: "/points", label: "Points", icon: Coins, requires: ["points.adjust"] },
+      {
+        href: "/settings/referral-points",
+        label: "Referral & points settings",
+        icon: SlidersHorizontal,
+        requires: ["settings.manage"],
+      },
     ],
   },
   {
