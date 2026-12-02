@@ -91,6 +91,7 @@ Moving existing files from disk to S3 later: `aws s3 sync apps/api/storage s3://
 | `pnpm --filter @repo/api db:seed`                         | Run seeders                                                          |
 | `pnpm --filter @repo/api cli mail:test you@example.com`   | Send a test email through the queue (lands in Mailpit)               |
 | `pnpm --filter @repo/api cli storage:test`                | Store a test file and print its signed URL                           |
+| `pnpm --filter @repo/api cli leaderboards:recompute`      | Rebuild leaderboards and student stats now                           |
 
 **Migration rules:** one migration per schema change; always review the SQL; never edit an applied migration (add a new one); never use `prisma db push`. The schema is split by domain in `apps/api/prisma/schema/*.prisma`.
 
@@ -131,6 +132,10 @@ Refunds are full refunds started by an admin with `refunds.create` from the orde
 Every student gets a share link `/r/CODE`. A friend who signs up through it gets a first-plan discount; the referrer earns points once that order is past the refund window. Admins create affiliate promo codes (discount only, no payouts) under **Rewards → Affiliates**, and tune rates under **Rewards → Referral & points settings**.
 
 Background jobs (BullMQ, started with the API): points expiry nightly at 00:30 IST, referral payouts hourly, and returning points from unpaid orders every 30 minutes.
+
+## Leaderboards and public profiles
+
+Weekly, monthly and all-time boards per exam live at `/leaderboard/<exam-slug>`; each student has a page at `/u/<username>`. A background job rebuilds boards and stats every 15 minutes (and at API start). Students control what's shown under **Settings → Privacy**; admins can hide a profile from the user's page, manage reserved usernames, and trigger a rebuild under **Students → Leaderboards**.
 
 ## Google sign-in (optional)
 
