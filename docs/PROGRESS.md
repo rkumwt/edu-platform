@@ -1,8 +1,34 @@
 # Progress
 
-## Next: Phase 7 (referrals, affiliates and points)
+## Next: Phase 8 (public profiles and leaderboards)
 
-Referrals (paid-first-order rewards with a hold period, fraud flags), admin-created affiliate promo codes, a points ledger with FIFO expiry, points redemption at checkout (Order already has `pointsUsed`/`pointsDiscountPaise`/`discountPaise`/`referralCodeUsed` columns), settings table, refer/points pages, admin referrals/affiliates/points/settings.
+`leaderboard_entries` + `user_stats`, a scheduled job recomputing them (BullMQ job schedulers are already used for rewards), whitelisted public DTOs, privacy settings, `/u/[username]` with OG image, `/leaderboard/[examSlug]`, "My rank" widget, admin profile moderation.
+
+## Phase 7: Referrals, affiliates and points (done)
+
+**Done**
+
+- Tables (migration `add_referrals_affiliates_points`): `referrals` (one per referee, status pending → qualified → rewarded | rejected, hold, fraud flags, review fields), `affiliates`, `point_transactions` (append-only ledger), `settings` (key → JSON). Hand-added CHECK constraints (points ≠ 0, 0 ≤ remaining ≤ points, discount ≤ 90%) and a backfill of referrals for users who signed up with a code before.
+- **Signup:** a student's code creates a pending referral (email and Google). Fraud flags (look-alike email incl. Gmail dots/+tags, referrer's IP, referrer's IP + browser, ≥3 referral signups from one IP in 24h) don't block signup; they hold the reward until an admin approves. Self-referral and inactive referrers are ignored. An affiliate code is just kept on the user.
+- **Discounts:** first purchase only (no earlier paid/refunded order): `referee_discount_percent` for referrals, the affiliate's own percent for affiliate codes. Stored on the order (`discountPaise`, `referralCodeUsed`).
+- **Rewards:** the referee's first paid order qualifies the referral inside the payment transaction; points are held `referral_hold_days`, then paid by an hourly job (flagged ones only after approval). A refund before payout rejects the referral; after payout the unspent reward is clawed back.
+- **Points ledger:** positive rows are lots spent soonest-expiry-first; debits record which lots they used, so reversals restore the same lots. All writes per user are serialised with a Postgres advisory lock (tested: 3 parallel 60-point spends on 100 points → exactly one succeeds). Nightly FIFO expiry job (00:30 IST). Points can't be withdrawn.
+- **Checkout:** `GET /checkout/quote` shows discount + points before paying; `usePoints` redeems up to `max_redeem_percent` (never below the ₹1 gateway minimum). Points are reserved when the order is created, returned if payment fails, the order is abandoned (2h job) or refunded; a late payment on an abandoned order re-reserves what's available. Conversion rate stored on the order.
+- Jobs: BullMQ job schedulers on the `rewards` queue (expire points nightly, release referrals hourly, release abandoned orders' points every 30 min). Not registered under `NODE_ENV=test`; tests call the services directly.
+- Web: `/r/[code]` landing ("Meena invited you — 10% off"; the proxy saves the code cookie), `/dashboard/refer` (link, code, copy, WhatsApp share, stats, recent referrals by first name), `/dashboard/points` (balance, value, expiring soon, history), points toggle + discount line at checkout, points badge in the dashboard header. en + hi.
+- Admin: Rewards menu — Referrals (flagged queue, approve/reject with reason), Affiliates (CRUD + signups/paid orders/revenue), Points (look up a student, adjust ± with reason), Referral & points settings. All changes audited.
+- Dev-only `x-dev-skip-throttle` header (honoured only with `NODE_ENV=development`) so the Playwright suites can sign up more than 5 accounts a minute; both Playwright configs send it.
+
+**Tests:** API unit 155 (+ referral flags, settings fallback/cache, `usablePoints`); API e2e 91 (10 new: referral + flags, discount/hold/payout idempotency, flagged approve/reject, refund before/after payout, redeem/fail/refund point return, abandoned-order release + late payment, FIFO + expiry, concurrent overspend, affiliates, settings/permissions/audit). Web Playwright: invite link → discounted checkout → referrer sees "on hold". Admin Playwright: affiliate, points adjust (incl. overspend error), settings, referrals page.
+
+**Settings defaults:** 1 point = ₹1, max 20% of an order in points, points expire after 365 days, 50 points per referral, 10% referee discount, 7-day hold.
+
+**Known issues / notes**
+
+- Clawback only takes back unspent referral points; points already spent stay spent.
+- Points restored to a lot that expired meanwhile are expired again by the nightly job.
+- Points sources `test`, `streak`, `profile` exist in the schema but nothing awards them yet.
+- Affiliate codes share a namespace with student codes (checked when an affiliate is created); a newly generated student code isn't checked against existing affiliate codes (unlikely to collide; if it did, the student's code wins).
 
 ## Phase 6: Plans, payments and subscriptions (done)
 

@@ -126,6 +126,12 @@ How an order completes: after checkout the browser sends the payment id and sign
 
 Refunds are full refunds started by an admin with `refunds.create` from the order page; access is revoked when the gateway confirms.
 
+## Referrals and points
+
+Every student gets a share link `/r/CODE`. A friend who signs up through it gets a first-plan discount; the referrer earns points once that order is past the refund window. Admins create affiliate promo codes (discount only, no payouts) under **Rewards → Affiliates**, and tune rates under **Rewards → Referral & points settings**.
+
+Background jobs (BullMQ, started with the API): points expiry nightly at 00:30 IST, referral payouts hourly, and returning points from unpaid orders every 30 minutes.
+
 ## Google sign-in (optional)
 
 1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID → **Web application**.
