@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { Logger, type INestApplicationContext } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { QueueEvents } from "bullmq";
+import { generateVAPIDKeys } from "web-push";
 import { SUPER_ADMIN_ROLE, emailSchema } from "@repo/types";
 import { AdminsService } from "./admin/admins/admins.service.js";
 import { CliModule } from "./cli/cli.module.js";
@@ -22,6 +23,7 @@ import { STORAGE_ADAPTER, type StorageAdapter } from "./storage/storage.types.js
  *   pnpm cli storage:test
  *   pnpm cli admin:invite-super you@example.com
  *   pnpm cli leaderboards:recompute
+ *   pnpm cli push:vapid          (prints a new Web Push key pair; no DB needed)
  */
 type Command = (app: INestApplicationContext, args: string[]) => Promise<void>;
 
@@ -96,11 +98,21 @@ const commands: Record<string, Command> = {
   },
 };
 
+/** Prints a VAPID key pair for apps/api/.env. Doesn't boot the app. */
+function printVapidKeys(): void {
+  const { publicKey, privateKey } = generateVAPIDKeys();
+  console.log(`VAPID_PUBLIC_KEY=${publicKey}\nVAPID_PRIVATE_KEY=${privateKey}`);
+  console.error("Add these to apps/api/.env and keep the private key secret.");
+}
+
 async function main(): Promise<void> {
   const [name, ...args] = process.argv.slice(2);
+  if (name === "push:vapid") return printVapidKeys();
   const command = name ? commands[name] : undefined;
   if (!command) {
-    console.error(`Usage: pnpm cli <command>\nCommands: ${Object.keys(commands).join(", ")}`);
+    console.error(
+      `Usage: pnpm cli <command>\nCommands: ${[...Object.keys(commands), "push:vapid"].join(", ")}`,
+    );
     process.exit(1);
   }
   const app = await NestFactory.createApplicationContext(CliModule, {

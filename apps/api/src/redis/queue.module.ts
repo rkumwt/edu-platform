@@ -11,6 +11,8 @@ export const QUEUES = {
   REWARDS: "rewards",
   /** Rebuilds leaderboards and user stats every 15 minutes. */
   LEADERBOARDS: "leaderboards",
+  /** Web Push: per-user sends, admin broadcasts, hourly reminders. */
+  NOTIFICATIONS: "notifications",
 } as const;
 
 @Global()

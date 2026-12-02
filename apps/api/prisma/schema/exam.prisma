@@ -32,6 +32,7 @@ model Exam {
 
   leaderboardEntries LeaderboardEntry[]
   userStats          UserStat[]
+  broadcasts         NotificationBroadcast[]
 
   @@map("exams")
 }

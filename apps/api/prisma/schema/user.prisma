@@ -39,28 +39,32 @@ model User {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  referredBy         User?               @relation("Referrals", fields: [referredByUserId], references: [id], onDelete: SetNull)
-  referrals          User[]              @relation("Referrals")
+  referredBy         User?                   @relation("Referrals", fields: [referredByUserId], references: [id], onDelete: SetNull)
+  referrals          User[]                  @relation("Referrals")
   profile            UserProfile?
   oauthAccounts      OAuthAccount[]
   refreshTokens      RefreshToken[]
   verificationTokens VerificationToken[]
   targetExams        UserTargetExam[]
-  adminProfile       AdminProfile?       @relation("AdminProfileUser")
-  adminsInvited      AdminProfile[]      @relation("AdminInvitedBy")
-  adminInvitesSent   AdminInvite[]       @relation("AdminInviteSentBy")
-  auditLogs          AuditLog[]          @relation("AuditLogAdmin")
+  adminProfile       AdminProfile?           @relation("AdminProfileUser")
+  adminsInvited      AdminProfile[]          @relation("AdminInvitedBy")
+  adminInvitesSent   AdminInvite[]           @relation("AdminInviteSentBy")
+  auditLogs          AuditLog[]              @relation("AuditLogAdmin")
   testAttempts       TestAttempt[]
   orders             Order[]
   subscriptions      Subscription[]
-  referralsMade      Referral[]          @relation("ReferralsMade")
-  referralReceived   Referral?           @relation("ReferralReceived")
-  referralsReviewed  Referral[]          @relation("ReferralsReviewed")
-  pointTransactions  PointTransaction[]  @relation("PointTransactions")
-  pointAdjustments   PointTransaction[]  @relation("PointAdjustments")
-  settingsUpdated    Setting[]           @relation("SettingsUpdated")
+  referralsMade      Referral[]              @relation("ReferralsMade")
+  referralReceived   Referral?               @relation("ReferralReceived")
+  referralsReviewed  Referral[]              @relation("ReferralsReviewed")
+  pointTransactions  PointTransaction[]      @relation("PointTransactions")
+  pointAdjustments   PointTransaction[]      @relation("PointAdjustments")
+  settingsUpdated    Setting[]               @relation("SettingsUpdated")
   leaderboardEntries LeaderboardEntry[]
   userStats          UserStat[]
+  pushSubscriptions  PushSubscription[]
+  notificationPrefs  NotificationPreference?
+  broadcastsSent     NotificationBroadcast[] @relation("BroadcastsSent")
+  reminderLogs       ReminderLog[]
 
   @@index([referredByUserId])
   @@map("users")

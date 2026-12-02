@@ -64,6 +64,16 @@ export const envSchema = z
     /** Inbox for contact form messages. */
     CONTACT_EMAIL: z.string().email().default("support@localhost"),
 
+    // Web Push (self-hosted, VAPID). Generate with `pnpm cli push:vapid`.
+    // Without keys, push is disabled: the web app hides the "enable" button.
+    VAPID_PUBLIC_KEY: z.string().optional(),
+    VAPID_PRIVATE_KEY: z.string().optional(),
+    /** Contact the push services can reach you at: mailto: or https: URL. */
+    VAPID_SUBJECT: z
+      .string()
+      .regex(/^(mailto:|https:\/\/)/, { message: "must start with mailto: or https://" })
+      .default("mailto:support@localhost"),
+
     // Auth
     JWT_ACCESS_SECRET: z.string().min(32, { message: "must be at least 32 characters" }),
     JWT_ACCESS_TTL_SEC: z.coerce.number().int().positive().default(900),
@@ -160,6 +170,13 @@ export const envSchema = z
         code: "custom",
         path: ["GOOGLE_CLIENT_ID"],
         message: "set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL together",
+      });
+    }
+    if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["VAPID_PRIVATE_KEY"],
+        message: "VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must be set together",
       });
     }
     if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASS)) {

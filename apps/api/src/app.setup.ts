@@ -3,6 +3,8 @@ import cookieParser from "cookie-parser";
 import { type Express } from "express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppConfigService } from "./config/app-config.service.js";
+import { ConfiguredIoAdapter } from "./qr-login/socket-io.adapter.js";
+import { setSocketTrust } from "./qr-login/socket-meta.js";
 
 /**
  * Shared app wiring used by both `main.ts` and e2e tests, so tests exercise
@@ -39,6 +41,12 @@ export function configureApp(app: INestApplication): void {
     credentials: true,
     exposedHeaders: ["x-request-id"],
   });
+
+  // WebSockets (QR login): same origins, same proxy trust as HTTP.
+  app.useWebSocketAdapter(new ConfiguredIoAdapter(app, config.get("CORS_ORIGINS")));
+  setSocketTrust(
+    express.get("trust proxy fn") as ((addr: string, i: number) => boolean) | undefined,
+  );
 
   app.enableShutdownHooks();
 }
