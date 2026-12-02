@@ -39,6 +39,21 @@ export const envSchema = z
       .default("http://localhost:3000")
       .transform((u) => u.replace(/\/$/, "")),
 
+    // Admin panel URL (invite links). No trailing slash.
+    ADMIN_URL: z
+      .url()
+      .default("http://localhost:3001")
+      .transform((u) => u.replace(/\/$/, "")),
+    /**
+     * 32-byte key (base64) encrypting admins' TOTP secrets at rest.
+     * Generate: openssl rand -base64 32. Changing it invalidates every admin's 2FA.
+     */
+    TWO_FACTOR_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, "base64").length === 32, {
+      message: "must be 32 bytes, base64-encoded",
+    }),
+    /** Shown as the account name in authenticator apps. */
+    TOTP_ISSUER: z.string().default("RPSC Exam Prep Admin"),
+
     // Auth
     JWT_ACCESS_SECRET: z.string().min(32, { message: "must be at least 32 characters" }),
     JWT_ACCESS_TTL_SEC: z.coerce.number().int().positive().default(900),
