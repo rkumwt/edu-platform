@@ -41,6 +41,10 @@ describe("decideAccess", () => {
     expect(decideAccess("/en/attempts/abc", "", none).action).toBe("redirect");
     expect(decideAccess("/hi/results/abc", "", none).action).toBe("redirect");
     expect(decideAccess("/en/exams/rpsc-programmer", "", none)).toEqual({ action: "allow" });
+    // buying needs a session; browsing plans does not
+    expect(decideAccess("/en/checkout/plan-1", "", none).action).toBe("redirect");
+    expect(decideAccess("/en/pricing", "", none)).toEqual({ action: "allow" });
+    expect(decideAccess("/hi/plans/all-exams-1-year", "", none)).toEqual({ action: "allow" });
     expect(decideAccess("/en/exams/rpsc-programmer/notes/x", "", none)).toEqual({
       action: "allow",
     });

@@ -26,7 +26,9 @@
     "login": "Sign in",
     "register": "Create account",
     "logout": "Sign out",
-    "openMenu": "Open menu"
+    "openMenu": "Open menu",
+    "pricing": "Plans",
+    "orders": "Orders & plan"
   },
   "Home": {
     "title": "Prepare smarter for RPSC & DoIT technical exams",
@@ -103,11 +105,16 @@
     "ALREADY_VERIFIED": "Your email is already verified.",
     "NETWORK": "Can't reach the server. Check your connection.",
     "UNKNOWN": "Something went wrong. Please try again.",
-    "SUBSCRIPTION_REQUIRED": "This is premium content. Subscriptions are coming soon.",
+    "SUBSCRIPTION_REQUIRED": "This is premium content. Subscribe to a plan to unlock it.",
     "LOGIN_REQUIRED": "Sign in to continue.",
     "TEST_NOT_AVAILABLE": "This test isn't open right now.",
     "ATTEMPT_CLOSED": "Time is up for this attempt.",
-    "ATTEMPT_IN_PROGRESS": "Submit the test to see the result."
+    "ATTEMPT_IN_PROGRESS": "Submit the test to see the result.",
+    "EMAIL_NOT_VERIFIED": "Verify your email before buying a plan.",
+    "PLAN_NOT_FOUND": "This plan isn't available.",
+    "INVALID_SIGNATURE": "Payment verification failed. If money was taken, it will be confirmed automatically.",
+    "GATEWAY_UNAVAILABLE": "Payment service is unavailable. Please try again.",
+    "GATEWAY_ERROR": "Payment service error. Please try again."
   },
   "Onboarding": {
     "title": "Let's set up your preparation",
@@ -205,7 +212,10 @@
     "tests": "Mock tests",
     "notes": "Notes & PDFs",
     "result": "Result",
-    "attempt": "Test"
+    "attempt": "Test",
+    "pricing": "Plans & pricing",
+    "checkout": "Checkout",
+    "orders": "Orders & plan"
   },
   "Validation": {
     "fullName": "Enter your full name (2–80 characters).",
@@ -238,8 +248,9 @@
     "open": "Open",
     "backToExam": "Back to {exam}",
     "premiumTitle": "This is premium content",
-    "premiumBody": "Subscriptions are coming soon. Free notes and tests are available now.",
-    "otherLanguage": "Also available in {language}"
+    "premiumBody": "Subscribe to a plan to unlock premium tests, notes and PDFs.",
+    "otherLanguage": "Also available in {language}",
+    "seePlans": "See plans"
   },
   "Tests": {
     "title": "Mock tests",
@@ -319,5 +330,56 @@
     "pdfTitle": "PDF",
     "download": "Download",
     "openInNewTab": "Open in new tab"
+  },
+  "Pricing": {
+    "title": "Plans & pricing",
+    "subtitle": "Unlock every premium mock test, note and PDF. One-time payment, no auto-renewal.",
+    "allExams": "All exams",
+    "days": "{count} days",
+    "perPlan": "one-time",
+    "choose": "Choose plan",
+    "details": "Details",
+    "noPlans": "No plans available right now.",
+    "secure": "Secure payment by Razorpay · UPI, cards, net banking"
+  },
+  "Checkout": {
+    "title": "Checkout",
+    "plan": "Plan",
+    "access": "Access",
+    "accessDays": "{count} days from today (added to any time you have left)",
+    "total": "Total",
+    "pay": "Pay {amount}",
+    "paying": "Opening payment…",
+    "verifyEmailFirst": "Verify your email before buying a plan.",
+    "resend": "Resend verification email",
+    "mockTitle": "Test payment",
+    "mockBody": "Development mode: no real money moves. Choose what the payment gateway should report.",
+    "mockSucceed": "Pay successfully",
+    "mockFail": "Fail the payment",
+    "cancelled": "Payment was cancelled.",
+    "successTitle": "Payment successful 🎉",
+    "successBody": "Your premium access is active until {date}.",
+    "processing": "Confirming your payment…",
+    "processingSlow": "This is taking longer than usual. You'll get an email as soon as it's confirmed.",
+    "failedTitle": "Payment failed",
+    "failedBody": "No money was taken. You can try again.",
+    "tryAgain": "Try again",
+    "goTests": "Start a premium test",
+    "receipt": "Download receipt"
+  },
+  "Orders": {
+    "title": "Orders & plan",
+    "subscription": "Your plan",
+    "activeUntil": "Active until {date}",
+    "noSubscription": "No active plan.",
+    "seePlans": "See plans",
+    "history": "Order history",
+    "none": "No orders yet.",
+    "receipt": "Receipt",
+    "status_paid": "Paid",
+    "status_failed": "Failed",
+    "status_refunded": "Refunded",
+    "status_created": "Pending",
+    "manual": "Granted by admin"
   }
 }
