@@ -1,4 +1,5 @@
 @import "@repo/ui/globals.css";
+@plugin "@tailwindcss/typography";
 
 @theme inline {
   --font-sans: var(--font-latin), ui-sans-serif, system-ui, sans-serif;
