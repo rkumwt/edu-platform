@@ -12,3 +12,16 @@ model SeedRun {
 
   @@map("seed_runs")
 }
+
+/// Platform settings as key → JSON value. Known keys and defaults live in
+/// @repo/types (SETTING_DEFAULTS); a missing row means "use the default".
+model Setting {
+  key         String   @id
+  value       Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy User? @relation("SettingsUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@map("settings")
+}

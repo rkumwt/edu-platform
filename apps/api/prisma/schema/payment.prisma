@@ -76,11 +76,15 @@ model Order {
   planId              String      @map("plan_id") @db.Uuid
   /// Plan price at the time of ordering.
   basePaise           Int         @map("base_paise")
-  /// Promo/referral discount (Phase 7).
+  /// First-purchase discount from a referral or affiliate code.
   discountPaise       Int         @default(0) @map("discount_paise")
   /// Points redeemed (Phase 7) and their value at the stored conversion rate.
   pointsUsed          Int         @default(0) @map("points_used")
   pointsDiscountPaise Int         @default(0) @map("points_discount_paise")
+  /// Conversion rate used for this order (point_value_paise at order time).
+  pointValuePaise     Int?        @map("point_value_paise")
+  /// Set when reserved points went back to the student (failed/abandoned order).
+  pointsReleasedAt    DateTime?   @map("points_released_at") @db.Timestamptz(3)
   /// GST etc. — 0 for now, kept so receipts can show it later.
   taxPaise            Int         @default(0) @map("tax_paise")
   /// What the student pays: base − discount − points + tax.
@@ -104,6 +108,7 @@ model Order {
   payments      Payment[]
   subscriptions Subscription[]
   refunds       Refund[]
+  referral      Referral?
 
   @@index([userId, createdAt])
   @@index([status, paidAt])
