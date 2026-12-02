@@ -20,5 +20,5 @@ export const NAV_ITEMS = [
   { href: "/dashboard/orders", key: "orders", icon: CreditCard },
   { href: "/dashboard/refer", key: "refer", icon: Gift },
   { href: "/dashboard/points", key: "points", icon: Coins },
-  { href: "/leaderboard", key: "leaderboard", icon: Trophy, soon: true },
+  { href: "/leaderboard", key: "leaderboard", icon: Trophy },
 ] as const;

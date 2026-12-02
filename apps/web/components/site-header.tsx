@@ -15,6 +15,9 @@ export async function SiteHeader() {
         </Link>
         <nav className="flex items-center gap-1">
           <LanguageSwitcher />
+          <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
+            <Link href="/leaderboard">{t("Nav.leaderboard")}</Link>
+          </Button>
           <Button variant="ghost" size="sm" asChild>
             <Link href="/pricing">{t("Nav.pricing")}</Link>
           </Button>
