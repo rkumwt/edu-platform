@@ -1,4 +1,5 @@
 @import "@repo/ui/globals.css";
+@plugin "@tailwindcss/typography";
 
 /* Latin first, Devanagari for Hindi glyphs; both self-hosted via next/font. */
 @theme inline {
