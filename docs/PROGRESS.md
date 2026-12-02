@@ -1,8 +1,33 @@
 # Progress
 
-## Next: Phase 10 (PWA, push notifications and QR login)
+## Next: Phase 11 (production deployment)
 
-Serwist PWA (manifest, icons, offline page, install prompt), self-hosted Web Push with VAPID (`push_subscriptions`, preferences, admin send screen, reminder jobs), WhatsApp-Web-style QR login over Socket.IO.
+Multi-stage Dockerfiles, `docker-compose.prod.yml`, cloudflared tunnel, `migrate deploy` on start, backups with tested restore, security headers, `docs/DEPLOYMENT.md`.
+
+## Phase 10: PWA, push notifications and QR login (done)
+
+**Done**
+
+- **PWA** (`@serwist/turbopack`, Next 16 / Turbopack): `app/manifest.ts` (name, icons incl. maskable, shortcuts to Mock tests and Scan QR), PNG icons generated from the brand mark (`apps/web/scripts/generate-icons.mjs`), apple-touch icon and `appleWebApp` meta, service worker built by the route `app/serwist/[path]/route.ts` from `app/sw.ts`. Offline fallback pages `/en/offline` and `/hi/offline` are precached. **Privacy rules first:** signed-in pages (`/dashboard`, `/tests`, `/settings`, …) and every cross-origin request except images/fonts (i.e. the API) are network-only, so nothing personal is cached on a shared phone. Off in `next dev` unless `NEXT_PUBLIC_ENABLE_SW=true`. "Install the app" card on the dashboard (browser install prompt; Share → Add to Home Screen instructions on iOS; hidden for 30 days on "Not now").
+- **Web Push** (migration `add_push_notifications`): `push_subscriptions` (one row per browser endpoint; deleted on 404/410 or after 5 consecutive failures), `notification_preferences` (4 categories, default on), `notification_broadcasts` (admin sends with delivery counters), `reminder_logs` (unique kind × reference × user). Delivery is self-hosted: `web-push` builds the RFC 8291-encrypted, VAPID-signed request and the API POSTs it to the browser vendor's push service. In production only the real push services (FCM, Mozilla, Apple, Windows) are accepted as endpoints (no SSRF). One `notifications` queue: per-user sends, broadcasts (batched fan-out), hourly reminders.
+- API: `GET /public/push/status` (VAPID public key), `POST /me/push/subscriptions`, `POST /me/push/unsubscribe`, `POST /me/push/test`, `GET|PUT /me/notifications/preferences`; admin `GET /admin/notifications`, `GET /admin/notifications/reach`, `POST /admin/notifications` (audited; exam-scoped admins may only message their exams), `POST /admin/notifications/reminders/run`. CLI `push:vapid` prints a key pair. New permission `notifications.send` (Super Admin and Admin).
+- **Reminders** (hourly at :05): test opening within 24 h → students targeting the exam; plan ending within 3 days unless a longer plan for the same exams exists; points lots expiring within 7 days (one message per user). Messages are in the student's preferred language with IST times and open the relevant page.
+- **QR login**: Socket.IO gateway `/qr-login` (path `/api/socket.io`, same CORS origins and proxy trust as HTTP). Desktop gets a 256-bit id as a QR (60 s, auto-refresh, pauses after 5 unscanned codes); the phone opens `/qr/<id>` (signed-in only), sees the desktop's browser, OS, IP and time, and approves or denies. Approval is single-use (Redis `SET NX`), sends the desktop a 30-second one-time code over the socket, and the desktop swaps it at `POST /auth/qr/exchange` for **its own** new session (its own IP/UA; cookies set on that response). Limits: 40 codes per IP per 10 min, 60 per socket, 5 s minimum between refreshes, HTTP throttles on describe/approve/exchange. In-app scanner at `/scan` uses the browser's BarcodeDetector (Android Chrome); elsewhere the phone camera app opens the link.
+- Web: Settings → Notifications (per-device on/off, categories, send a test, clear hints for iOS / unsupported / blocked), Log in with QR code (login page), approve page, Scan QR login in the dashboard menu. Admin: **Engagement → Notifications** (compose with live reach count, history with delivery counts, "Run reminders now"); admin validation errors now name the field.
+- The global rate limiter now skips WebSocket events (they have their own Redis limits).
+
+**Tests:** types 41 (+ notification/QR schemas, UA summary); API unit 168 (+ endpoint allowlist, reminder copy, QR state machine with single-use and disabled accounts); web unit 27 (+ scanned-URL parsing, QR route access); admin unit 9. API e2e 107 (9 new): a local HTTP server stands in for the push service and receives real aes128gcm-encrypted, VAPID-signed messages; subscriptions/preferences/unsubscribe; 410 cleanup; broadcasts honour exam audience, opt-outs, permissions, exam scopes and same-site URLs, with audit; each reminder kind sent once; QR login over a real Socket.IO client (scan notice, approve, single use, wrong/spent codes, separate desktop session, reject, refresh, per-IP limit). Web Playwright: phone + desktop browser contexts complete a QR login and a denial. Admin Playwright: send to one exam's students, off-site URL refused. Production build checked: service worker active, offline fallback in both languages, no private pages or API responses in runtime caches.
+
+**Env:** API `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`; web `NEXT_PUBLIC_ENABLE_SW`.
+
+**Known issues / notes**
+
+- Real delivery through Google/Mozilla/Apple push services wasn't exercised automatically (headless browsers have no push service); test once in Chrome on a production build or the deployed site.
+- Run `pnpm --filter @repo/api db:seed` after pulling, so Super Admin and Admin get the new `notifications.send` permission.
+- Push needs HTTPS in production (browsers allow it on `localhost` only). iOS supports it only from the installed home-screen app (16.4+).
+- The service worker precaches ~1.5 MB of app files after the first visit (background download).
+- QR codes are tied to one API process (socket ids live in memory); fine for the single API container. Several API replicas would need the Socket.IO Redis adapter.
+- Broadcasts are one language (the admin writes them); reminders are bilingual.
 
 ## Phase 9: Marketing site and SEO (done)
 

@@ -92,6 +92,7 @@ Moving existing files from disk to S3 later: `aws s3 sync apps/api/storage s3://
 | `pnpm --filter @repo/api cli mail:test you@example.com`   | Send a test email through the queue (lands in Mailpit)               |
 | `pnpm --filter @repo/api cli storage:test`                | Store a test file and print its signed URL                           |
 | `pnpm --filter @repo/api cli leaderboards:recompute`      | Rebuild leaderboards and student stats now                           |
+| `pnpm --filter @repo/api cli push:vapid`                  | Print a new Web Push (VAPID) key pair for `apps/api/.env`            |
 
 **Migration rules:** one migration per schema change; always review the SQL; never edit an applied migration (add a new one); never use `prisma db push`. The schema is split by domain in `apps/api/prisma/schema/*.prisma`.
 
@@ -142,6 +143,19 @@ Background jobs (BullMQ, started with the API): points expiry nightly at 00:30 I
 ## Leaderboards and public profiles
 
 Weekly, monthly and all-time boards per exam live at `/leaderboard/<exam-slug>`; each student has a page at `/u/<username>`. A background job rebuilds boards and stats every 15 minutes (and at API start). Students control what's shown under **Settings → Privacy**; admins can hide a profile from the user's page, manage reserved usernames, and trigger a rebuild under **Students → Leaderboards**.
+
+## App install, push notifications and QR login
+
+The student site is an installable PWA (Serwist): manifest, icons, offline page and an "Install the app" card on the dashboard. The service worker lives at `/serwist/sw.js`; it caches public pages and static files but never signed-in pages or API responses. It's off in `next dev` (set `NEXT_PUBLIC_ENABLE_SW=true` in `apps/web/.env` to try it); use a production build (`pnpm build`, then `next start`) to test install and offline.
+
+**Push notifications** are self-hosted Web Push: the API encrypts each message and sends it straight to the browser's push service with your VAPID key. No third-party notification provider is involved.
+
+1. Generate keys once: `pnpm --filter @repo/api cli push:vapid`, then paste them into `apps/api/.env` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Without keys, push is simply off.
+2. Students turn notifications on per device under **Settings → Notifications** and choose categories (announcements, test reminders, plan expiry, points expiry). On iPhone/iPad this only works from the home-screen app (iOS 16.4+).
+3. Admins send announcements to all students or one exam's students under **Engagement → Notifications** (`notifications.send` permission).
+4. Reminders run hourly: a published test opening in the next 24 h (students targeting that exam), a plan ending within 3 days (unless already renewed), and points expiring within 7 days. Each reminder is sent once (`reminder_logs`).
+
+**QR login:** on a computer, **Log in with QR code** shows a code that changes every 60 s. Scan it with a phone that's signed in (phone camera, or **Scan QR login** in the app menu), check the computer's browser, system and IP, and tap Approve. The computer gets its own session over a WebSocket (`/api/socket.io`); codes are single-use and rate-limited per IP.
 
 ## Google sign-in (optional)
 
