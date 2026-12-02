@@ -50,6 +50,7 @@ model User {
   adminsInvited      AdminProfile[]      @relation("AdminInvitedBy")
   adminInvitesSent   AdminInvite[]       @relation("AdminInviteSentBy")
   auditLogs          AuditLog[]          @relation("AuditLogAdmin")
+  testAttempts       TestAttempt[]
 
   @@index([referredByUserId])
   @@map("users")

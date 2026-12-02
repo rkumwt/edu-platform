@@ -14,6 +14,11 @@ model Exam {
 
   targetedBy  UserTargetExam[]
   adminScopes AdminExamScope[]
+  subjects    Subject[]
+  notes       Note[]
+  files       ContentFile[]
+  questions   Question[]
+  tests       Test[]
 
   @@map("exams")
 }
