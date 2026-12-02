@@ -17,6 +17,8 @@ export const E2E_ENV = {
   STORAGE_SIGNING_SECRET: "e2e-test-signing-secret-at-least-32-chars",
   CORS_ORIGINS: "http://localhost:3000",
   WEB_URL: "http://web.test",
+  ADMIN_URL: "http://admin.test",
+  TWO_FACTOR_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"),
   JWT_ACCESS_SECRET: "e2e-jwt-access-secret-at-least-32-characters",
   // Fake Google app: e2e tests replace the strategy, nothing talks to Google.
   GOOGLE_CLIENT_ID: "e2e-client-id",
