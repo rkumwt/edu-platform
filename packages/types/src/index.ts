@@ -8,3 +8,4 @@ export * from "./user.js";
 export * from "./content.js";
 export * from "./commerce.js";
 export * from "./rewards.js";
+export * from "./leaderboard.js";

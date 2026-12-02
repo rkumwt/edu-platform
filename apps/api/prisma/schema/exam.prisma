@@ -22,5 +22,8 @@ model Exam {
   plans         Plan[]
   subscriptions Subscription[]
 
+  leaderboardEntries LeaderboardEntry[]
+  userStats          UserStat[]
+
   @@map("exams")
 }
