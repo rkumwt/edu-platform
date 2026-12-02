@@ -1,8 +1,44 @@
 # Progress
 
-## Next: Phase 11 (production deployment)
+## Next
 
-Multi-stage Dockerfiles, `docker-compose.prod.yml`, cloudflared tunnel, `migrate deploy` on start, backups with tested restore, security headers, `docs/DEPLOYMENT.md`.
+All phases in PROMPT.md are built. Remaining before launch: deploy on the Mac mini following `docs/DEPLOYMENT.md`, have the legal pages reviewed, fill in real business details, switch Razorpay to live keys, and check push delivery on the live domain.
+
+## Phase 11: Production deployment (done)
+
+**Done**
+
+- **Images** (build context = repo root, `turbo prune --docker` so each image only sees its own packages, pnpm store cache mount):
+  - `apps/api/Dockerfile`: `runner` target = `pnpm deploy --prod` node_modules + compiled `dist`, runs as `node`, only `/app/storage` writable, healthcheck on `/api/v1/health`. `migrate` target = builder stage running `prisma migrate deploy && node dist/cli.js seed`.
+  - `apps/web/Dockerfile`, `apps/admin/Dockerfile`: Next.js `output: "standalone"` (with `outputFileTracingRoot` at the monorepo root), `public` + `.next/static` copied in, `NEXT_PUBLIC_*` as build args, runs as `node`, healthcheck on `/robots.txt`.
+  - `.dockerignore` keeps `.env*` files, build output, storage and git out of the context.
+- **`docker-compose.prod.yml`** (project `edu-prod`): postgres 17, redis (AOF, `noeviction`), `migrate` (one-shot; the API waits for `service_completed_successfully`), api, web (SSR calls the API at `http://api:4000` inside Docker), admin, `cloudflared`, `backup`, and a `restore` tool under the `tools` profile. No host ports. `restart: unless-stopped`, healthchecks, json-file log rotation (5 × 10 MB per service). URLs, CORS origins, `COOKIE_DOMAIN=.DOMAIN`, `DATABASE_URL` and `TRUST_PROXY=uniquelocal` are derived from `DOMAIN` + `.env.production` so they can't drift.
+- **Cloudflare Tunnel**: locally managed tunnel; `deploy/cloudflared/config.yml.template` routes `DOMAIN` → web, `admin.DOMAIN` → admin, `api.DOMAIN` → api, anything else 404. `./scripts/prod.sh tunnel-config` renders it; credentials JSON is git-ignored.
+- **Backups**: `deploy/backup/backup.sh` (pg_dump custom format + uploads tar.gz into `./backups`, written as `.partial` then renamed), `scheduler.sh` (daily at `BACKUP_TIME_UTC`, default 02:30 IST), retention `BACKUP_RETENTION_DAYS` (14) applied only after a successful run. Every nightly dump is **test-restored** into a scratch database (`restore.sh --verify`: migrations table, table count, users, archive listing) and dropped. `restore.sh` replaces the live DB (drop/create/`pg_restore --single-transaction`) and uploads; `./scripts/prod.sh restore` asks for confirmation, stops the apps, restores, starts everything (migrate re-applies newer migrations).
+- **`scripts/prod.sh`**: compose wrapper + `tunnel-config`, `invite-admin`, `backup`, `verify-backup`, `restore`.
+- **Hardening**
+  - API: Helmet (HSTS in production, CSP `default-src 'self'` with `frame-ancestors` limited to the web/admin origins so the PDF viewer can still embed file links, `nosniff`, same-site CORP, no `X-Powered-By`).
+  - API env validation in production: `WEB_URL`, `ADMIN_URL`, `STORAGE_PUBLIC_BASE_URL` and every CORS origin must be https and not localhost; `COOKIE_DOMAIN` required; `COOKIE_SECURE=false` refused (mock gateway was already refused).
+  - Web/admin: `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'; base-uri 'self'; object-src 'none'`, `nosniff`, referrer policy, permissions policy (camera only on web, for the QR scanner), HSTS in production, no `X-Powered-By`; admin adds `X-Robots-Tag: noindex`.
+  - Demo seeders (`demo-content`, `demo-plans`) are skipped in production unless `SEED_DEMO=true`. Before, they were silently marked as done in production.
+- **`docs/DEPLOYMENT.md`**: Mac mini setup (sleep/power/auto-login, Docker Desktop memory), tunnel creation and DNS routes, `.env.production`, first start, first Super Admin, Cloudflare/Razorpay/Google settings, updates and rollbacks, backups (off-machine copy), restore, moving machines, logs, security checklist, troubleshooting.
+
+- **Fix found by the production run:** Docker passes `KEY=` lines as empty env vars, and Nest's `ConfigService` fell back to that raw `""` for optional keys that validation had dropped, so the Google strategy crashed the API when Google sign-in wasn't configured. `AppConfigService.get` now treats blank as unset everywhere (unit test with the real `ConfigModule`).
+
+**Verified locally** (images built on Apple silicon, stack started with a throwaway `edu.test` env, ports published only for the check): migrate applied all 13 migrations and seeded; api/web/admin healthy; API headers (HSTS, CSP, CORP, nosniff), CORS allows `https://edu.test` and rejects other origins, Swagger off; web/admin headers; web SSR reaches the API over the Docker network; service worker served; signed-out redirects. Backup + automatic verify; then a real restore through `./scripts/prod.sh restore` brought back a deleted user and a deleted uploaded file (owner uid 1000) and restarted the stack healthy. `cloudflared tunnel ingress rule` confirmed the three hostnames and the 404 fallback. Image sizes: api 1.08 GB, web 479 MB, admin 453 MB (migrate 2.5 GB, never runs long).
+
+**Tests:** types 41; API unit 172 (+ blank-env config); web unit 27; admin unit 9; API e2e 107; web Playwright 12; admin Playwright 7. lint/typecheck/format clean.
+
+**Env:** root `.env.production.example` (`DOMAIN`, `TUNNEL_ID`, `POSTGRES_*`, `BACKUP_TIME_UTC`, `BACKUP_RETENTION_DAYS`, `BACKUP_VERIFY`, and the API/web settings); API `SEED_DEMO`.
+
+**Known issues / notes**
+
+- The real tunnel, DNS, TLS at Cloudflare's edge, real SMTP, Razorpay webhooks and push delivery can only be checked on the Mac mini with the real domain (checklist in `docs/DEPLOYMENT.md` §5).
+- Pages that list exams/plans are pre-rendered during the image build (no API yet), so they're empty for the first few minutes after the first deploy, until the 5-minute revalidation.
+- The API image carries the Prisma CLI (~150 MB) because `@prisma/client` pulls it in as a peer; harmless, could be trimmed later.
+- `cloudflare/cloudflared:latest` is unpinned; pin a tag if you want fully repeatable deploys.
+- Backups stay on the Mac mini (`./backups`); copying them off the machine (Time Machine or another disk/cloud you choose) is up to you, as described in the guide.
+- One machine, one API container: QR login's in-memory socket map and the BullMQ workers assume that.
 
 ## Phase 10: PWA, push notifications and QR login (done)
 
