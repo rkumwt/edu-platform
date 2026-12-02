@@ -45,6 +45,9 @@ describe("decideAccess", () => {
     expect(decideAccess("/en/checkout/plan-1", "", none).action).toBe("redirect");
     expect(decideAccess("/en/pricing", "", none)).toEqual({ action: "allow" });
     expect(decideAccess("/hi/plans/all-exams-1-year", "", none)).toEqual({ action: "allow" });
+    // invite links are public; refer/points pages need a session
+    expect(decideAccess("/en/r/MEENA4K", "", none)).toEqual({ action: "allow" });
+    expect(decideAccess("/hi/dashboard/points", "", none).action).toBe("redirect");
     expect(decideAccess("/en/exams/rpsc-programmer/notes/x", "", none)).toEqual({
       action: "allow",
     });

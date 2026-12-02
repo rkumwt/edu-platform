@@ -28,7 +28,9 @@
     "logout": "Sign out",
     "openMenu": "Open menu",
     "pricing": "Plans",
-    "orders": "Orders & plan"
+    "orders": "Orders & plan",
+    "refer": "Refer & earn",
+    "points": "Points"
   },
   "Home": {
     "title": "Prepare smarter for RPSC & DoIT technical exams",
@@ -215,7 +217,10 @@
     "attempt": "Test",
     "pricing": "Plans & pricing",
     "checkout": "Checkout",
-    "orders": "Orders & plan"
+    "orders": "Orders & plan",
+    "refer": "Refer & earn",
+    "points": "Points",
+    "invite": "You're invited"
   },
   "Validation": {
     "fullName": "Enter your full name (2–80 characters).",
@@ -365,7 +370,11 @@
     "failedBody": "No money was taken. You can try again.",
     "tryAgain": "Try again",
     "goTests": "Start a premium test",
-    "receipt": "Download receipt"
+    "receipt": "Download receipt",
+    "discount": "{percent}% off with code {code}",
+    "usePoints": "Use {points} points (save {amount})",
+    "pointsBalance": "You have {points} points",
+    "pointsLine": "Points ({points})"
   },
   "Orders": {
     "title": "Orders & plan",
@@ -381,5 +390,67 @@
     "status_refunded": "Refunded",
     "status_created": "Pending",
     "manual": "Granted by admin"
+  },
+  "Invite": {
+    "title": "{name} invited you",
+    "affiliateTitle": "A gift from {name}",
+    "body": "Join RPSC Exam Prep and get {percent}% off your first plan.",
+    "bodyNoDiscount": "Join RPSC Exam Prep and start practising with free mock tests.",
+    "cta": "Create free account",
+    "code": "Your invite code {code} is saved and applied when you sign up.",
+    "invalidTitle": "This invite link isn't valid",
+    "invalidBody": "You can still sign up and practise for free."
+  },
+  "Refer": {
+    "title": "Refer & earn",
+    "subtitle": "Friends get {percent}% off their first plan. You earn {points} points when they buy one.",
+    "yourCode": "Your code",
+    "yourLink": "Your invite link",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "whatsapp": "Share on WhatsApp",
+    "shareText": "I'm preparing for RPSC exams on RPSC Exam Prep. Join with my link and get {percent}% off your first plan: {link}",
+    "how": "How it works",
+    "step1": "Share your link or code.",
+    "step2": "Your friend signs up and buys their first plan with {percent}% off.",
+    "step3": "After {days} days (the refund window) you get {points} points.",
+    "rules": "One account per person. Self-referrals and duplicate accounts are not rewarded. Points can be used on plans and can't be withdrawn as cash.",
+    "statSignedUp": "Signed up",
+    "statQualified": "Waiting",
+    "statRewarded": "Rewarded",
+    "statPoints": "Points earned",
+    "recent": "Your referrals",
+    "none": "No referrals yet. Share your link to get started.",
+    "status_pending": "Signed up",
+    "status_qualified": "Bought — reward on hold",
+    "status_rewarded": "Rewarded",
+    "status_rejected": "Not eligible"
+  },
+  "Points": {
+    "title": "Points",
+    "balance": "Balance",
+    "worth": "Worth {amount} on your next plan",
+    "use": "Use up to {percent}% of a plan's price in points at checkout.",
+    "expiring": "Expiring soon",
+    "expiringItem": "{points} points on {date}",
+    "noneExpiring": "Nothing expiring in the next 30 days.",
+    "history": "History",
+    "none": "No points yet. Refer friends to earn some.",
+    "refer": "Refer & earn",
+    "expires": "Expires {date}",
+    "type_earn": "Earned",
+    "type_redeem": "Used",
+    "type_expire": "Expired",
+    "type_admin_adjust": "Adjustment",
+    "type_refund": "Returned",
+    "source_referral": "Referral",
+    "source_order": "Order",
+    "source_admin": "Support",
+    "source_test": "Test",
+    "source_streak": "Streak",
+    "source_profile": "Profile",
+    "badge": "{points} points",
+    "prev": "Previous",
+    "next": "Next"
   }
 }

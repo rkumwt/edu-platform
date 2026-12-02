@@ -11,7 +11,7 @@ const REFERRAL_MAX_AGE = 30 * 24 * 3600;
 
 /**
  * Runs before every page (Next 16 "proxy", formerly middleware):
- * 1. Remember ?ref=CODE in a cookie for 30 days (any page can be a referral link).
+ * 1. Remember /r/CODE or ?ref=CODE in a cookie for 30 days.
  * 2. Locale routing (/ → /en, Accept-Language, hreflang Link headers).
  * 3. Optimistic auth redirects — cookie presence only; the API is the real gate.
  */
@@ -31,7 +31,9 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  const ref = referralCodeSchema.safeParse(searchParams.get("ref"));
+  // Share links look like /r/CODE (or /hi/r/CODE); ?ref=CODE works on any page.
+  const shared = /^\/(?:(?:en|hi)\/)?r\/([^/]+)\/?$/.exec(pathname)?.[1];
+  const ref = referralCodeSchema.safeParse(shared ?? searchParams.get("ref"));
   if (ref.success) {
     response.cookies.set(REFERRAL_COOKIE, ref.data, {
       maxAge: REFERRAL_MAX_AGE,
