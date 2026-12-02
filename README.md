@@ -111,6 +111,21 @@ Open the link at http://localhost:3001, set a password, scan the QR code with an
 
 Admin e2e: `pnpm --filter @repo/admin test:e2e`.
 
+## Payments
+
+`PAYMENT_GATEWAY=mock` (the default) uses a built-in fake gateway: checkout opens a small dialog where you pick **Pay** or **Fail**, and a simulated webhook follows. Demo plans come from `db:seed`. The mock gateway refuses to start in production.
+
+Razorpay test mode:
+
+1. Razorpay Dashboard (Test mode) → Account & Settings → API Keys → generate a key pair.
+2. Set `PAYMENT_GATEWAY=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` in `apps/api/.env`.
+3. Webhooks → Add: URL `https://<public-host>/api/v1/payments/webhooks/razorpay`, a secret (put it in `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`. Razorpay can't reach `localhost`; use a tunnel (set up in Phase 11) to test webhooks locally.
+4. Use Razorpay's test cards / UPI ids on the checkout popup.
+
+How an order completes: after checkout the browser sends the payment id and signature to `POST /orders/:id/verify`; the API checks the signature **and** fetches the payment from Razorpay before granting access. The webhook does the same independently, so access is granted even if the browser closes. Both paths are idempotent (row lock on the order + one row per webhook event id), so duplicates are harmless. Prices always come from the database, never from the browser.
+
+Refunds are full refunds started by an admin with `refunds.create` from the order page; access is revoked when the gateway confirms.
+
 ## Google sign-in (optional)
 
 1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID → **Web application**.

@@ -1,8 +1,32 @@
 # Progress
 
-## Next: Phase 6 (plans, payments and subscriptions)
+## Next: Phase 7 (referrals, affiliates and points)
 
-Plans/orders/payments/payment_events/subscriptions, `PaymentGateway` interface with Razorpay (test mode), webhook as source of truth (raw body, signature, idempotency), `order.paid` event, receipts, real `SubscriptionService.hasActiveSubscription` (replaces the Phase 5 stub — premium tests/notes/PDFs unlock automatically), pricing/checkout pages, admin plans/orders/subscriptions/refunds.
+Referrals (paid-first-order rewards with a hold period, fraud flags), admin-created affiliate promo codes, a points ledger with FIFO expiry, points redemption at checkout (Order already has `pointsUsed`/`pointsDiscountPaise`/`discountPaise`/`referralCodeUsed` columns), settings table, refer/points pages, admin referrals/affiliates/points/settings.
+
+## Phase 6: Plans, payments and subscriptions (done)
+
+**Done**
+
+- Tables (migration `create_plans_orders_subscriptions`, all FKs RESTRICT): `plans` (exam-specific or all-exams), `orders` (price snapshot in paise: base, discount, points, tax, amount; status created → paid | failed → refunded), `payments`, `payment_events` (unique gateway event id = webhook dedupe), `subscriptions` (purchase or manual, active | revoked), `refunds`. Hand-written `order_receipt_seq` → receipt numbers `RCPT-000001`.
+- `PaymentGateway` interface (`createOrder`, signature/webhook verification, `fetchPayment`, `refund`): `RazorpayGateway` (REST via fetch, HMAC-SHA256, timing-safe compare) and `MockGateway` (dev/tests; refused when `NODE_ENV=production`). Picked by `PAYMENT_GATEWAY`.
+- Order flow: price always read from the DB; email must be verified. Completion via `POST /orders/:id/verify` (signature **and** server-to-server payment fetch) or the webhook (raw body signature) — both call the same idempotent `fulfil` (order row lock `FOR UPDATE`, amount check, single receipt number, subscription stacked after any time left). Failed payments mark the order failed; retry creates a new order.
+- `order.paid` event (@nestjs/event-emitter) → receipt email with a PDF attachment (pdfkit). Receipts also downloadable by the student and admins.
+- `SubscriptionService.hasActiveSubscription` is real now: premium tests/notes/PDFs unlock on purchase and lock again on refund/revoke/expiry.
+- Refunds: full refund by `refunds.create`; access revoked when the gateway confirms (`refund.processed` webhook or immediately with the mock).
+- Web: `/pricing`, `/plans/[slug]`, `/checkout/[planId]` (Razorpay Checkout script, or a test-payment dialog with the mock gateway), `/checkout/success|failed` (polls the order), `/dashboard/orders` (current plan, history, receipts); "See plans" on locked content; Pricing link in the header. en + hi.
+- Admin: Commerce menu — Plans (CRUD, `plans.manage`), Orders (search by email/RPX id/receipt/gateway id, detail with payments, refund button), Subscriptions (grant/extend/revoke with reason, audited), Refunds; revenue tiles + 30-day bar strip on the dashboard (`orders.read`).
+- Demo plans seeded in non-production (`RPSC Programmer — 6 months` ₹499, `All exams — 1 year` ₹999).
+
+**Tests:** API unit 146 (pricing/stacking, gateways + signatures, receipt PDF, subscription checks, env rules); API e2e 81 (10 new: verified email required, purchase → premium unlocked + receipt email, verify/webhook replay idempotency, forged signature + amount mismatch, fail then retry, stacking, refunds + permissions, grant/extend/revoke audited, stats, public plans). Web Playwright: buy with mock gateway (fail → retry → success → premium unlocked → orders/receipt). Admin Playwright: create plan → grant → revoke → revenue tiles.
+
+**Env:** `PAYMENT_GATEWAY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `BUSINESS_NAME` (see README → Payments).
+
+**Known issues / notes**
+
+- Real Razorpay test mode needs your test keys and a public webhook URL; webhooks can't reach localhost until the tunnel in Phase 11. The verify endpoint still completes orders without the webhook.
+- Only full refunds. GST/tax is 0 for now (column exists); add when the business is GST-registered.
+- Abandoned `created` orders are kept (hidden by default in admin); a cleanup job can come later.
 
 ## Phase 5: Content and tests (done)
 
