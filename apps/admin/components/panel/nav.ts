@@ -20,6 +20,8 @@ import {
   Gift,
   Megaphone,
   SlidersHorizontal,
+  AtSign,
+  Trophy,
 } from "lucide-react";
 
 export interface NavItem {
@@ -93,7 +95,16 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Students",
-    items: [{ href: "/users", label: "Users", icon: Users, requires: ["users.read"] }],
+    items: [
+      { href: "/users", label: "Users", icon: Users, requires: ["users.read"] },
+      {
+        href: "/reserved-usernames",
+        label: "Reserved usernames",
+        icon: AtSign,
+        requires: ["users.update"],
+      },
+      { href: "/leaderboards", label: "Leaderboards", icon: Trophy, requires: ["settings.manage"] },
+    ],
   },
   {
     title: "Administration",

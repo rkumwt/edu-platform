@@ -33,13 +33,23 @@ describe("admin navigation", () => {
       expect.arrayContaining(["Plans", "Orders", "Subscriptions", "Refunds", "Points"]),
     );
     expect(l).not.toContain("Referral & points settings");
+    expect(l).not.toContain("Leaderboards");
+    expect(l).not.toContain("Reserved usernames");
     expect(l).not.toContain("Question bank");
     expect(l).not.toContain("Admins");
   });
 
   it("Super Admin sees everything", () => {
     expect(labels(SYSTEM_ROLES["Super Admin"].permissions)).toEqual(
-      expect.arrayContaining(["Admins", "Roles", "Users", "Activity log", "Question bank"]),
+      expect.arrayContaining([
+        "Admins",
+        "Roles",
+        "Users",
+        "Reserved usernames",
+        "Leaderboards",
+        "Activity log",
+        "Question bank",
+      ]),
     );
   });
 });
