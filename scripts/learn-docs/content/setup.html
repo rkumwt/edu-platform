@@ -1,0 +1,362 @@
+<h1>Set up from scratch</h1>
+<p>
+  Everything needed to get the project running on a fresh Mac: tools, databases, initial data,
+  servers and tests. At the end there is a section on how each package was originally created, if
+  you want to rebuild the skeleton yourself.
+</p>
+
+<h2>1. Install the tools</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Tool</th>
+      <th>Version</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Node.js</td>
+      <td>24 (<code>.nvmrc</code>)</td>
+      <td>NestJS 12 tooling needs Node ≥ 22.22 / 24.15</td>
+    </tr>
+    <tr>
+      <td>pnpm</td>
+      <td>9.15.9 (pinned in <code>package.json</code>)</td>
+      <td>Workspaces; <code>engine-strict</code> refuses npm/yarn</td>
+    </tr>
+    <tr>
+      <td>Docker Desktop</td>
+      <td>any recent</td>
+      <td>Postgres 17, Redis 7, Mailpit in containers</td>
+    </tr>
+    <tr>
+      <td>Google Chrome</td>
+      <td>installed normally</td>
+      <td>Playwright tests use your installed Chrome (no browser download)</td>
+    </tr>
+    <tr>
+      <td>Git</td>
+      <td>any</td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>
+<pre class="cmd"><code># Node via nvm (https://github.com/nvm-sh/nvm)
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
+nvm install 24
+nvm use 24
+
+# pnpm via Corepack (ships with Node; uses the version pinned in package.json)
+corepack enable
+
+# Docker Desktop: download from docker.com and start it once
+docker --version</code></pre>
+
+<h2>2. Get the code and install dependencies</h2>
+<pre class="cmd"><code>git clone git@github.com:rkumwt/edu-platform.git
+cd edu-platform
+nvm use
+pnpm install</code></pre>
+<p>
+  <code>pnpm install</code> installs every workspace package at once and links
+  <code>@repo/types</code>, <code>@repo/ui</code> and <code>@repo/config</code> into the apps (no
+  publishing needed).
+</p>
+
+<h2>3. Environment files</h2>
+<pre
+  class="cmd"
+><code>cp .env.example .env                          # docker-compose: Postgres user/password/db, ports
+cp apps/api/.env.example apps/api/.env        # API: database, Redis, secrets, SMTP, storage, payments
+cp apps/web/.env.example apps/web/.env.local  # web: API URL, site URL, business details
+cp apps/admin/.env.example apps/admin/.env.local</code></pre>
+<p>
+  Then fill the API secrets in <code>apps/api/.env</code> (the API refuses to start until they're
+  valid, and lists every problem):
+</p>
+<pre class="cmd"><code>openssl rand -base64 48   # JWT_ACCESS_SECRET
+openssl rand -base64 32   # TWO_FACTOR_ENCRYPTION_KEY (exactly 32 bytes)
+openssl rand -base64 48   # STORAGE_SIGNING_SECRET
+pnpm --filter @repo/api cli push:vapid   # optional: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY for push (needs step 5 first)</code></pre>
+<table>
+  <thead>
+    <tr>
+      <th>Group</th>
+      <th>Variables</th>
+      <th>Dev value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Database</td>
+      <td><code>DATABASE_URL</code></td>
+      <td><code>postgresql://edu:edu_dev_password@localhost:5432/edu?schema=public</code></td>
+    </tr>
+    <tr>
+      <td>Redis</td>
+      <td><code>REDIS_URL</code></td>
+      <td><code>redis://localhost:6379</code></td>
+    </tr>
+    <tr>
+      <td>Mail</td>
+      <td><code>SMTP_HOST</code>, <code>SMTP_PORT</code></td>
+      <td><code>localhost</code>, <code>1025</code> (Mailpit; no user/password)</td>
+    </tr>
+    <tr>
+      <td>Storage</td>
+      <td><code>STORAGE_DRIVER</code>, <code>STORAGE_LOCAL_DIR</code></td>
+      <td><code>local</code>, <code>./storage</code> (apps/api/storage)</td>
+    </tr>
+    <tr>
+      <td>Payments</td>
+      <td><code>PAYMENT_GATEWAY</code></td>
+      <td><code>mock</code> (fake gateway with Pay/Fail buttons)</td>
+    </tr>
+    <tr>
+      <td>Google sign-in</td>
+      <td><code>GOOGLE_*</code></td>
+      <td>leave empty (button answers 503)</td>
+    </tr>
+    <tr>
+      <td>URLs</td>
+      <td><code>WEB_URL</code>, <code>ADMIN_URL</code>, <code>CORS_ORIGINS</code></td>
+      <td><code>http://localhost:3000</code>, <code>http://localhost:3001</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>4. Start the databases (Docker)</h2>
+<pre class="cmd"><code>docker compose up -d
+docker compose ps        # postgres and redis "healthy"</code></pre>
+<table>
+  <thead>
+    <tr>
+      <th>Service</th>
+      <th>Address</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>PostgreSQL 17</td>
+      <td><code>localhost:5432</code>, db <code>edu</code>, user <code>edu</code></td>
+      <td>
+        Volume <code>postgres-data</code>. Tests use a second database <code>edu_test</code>,
+        created automatically.
+      </td>
+    </tr>
+    <tr>
+      <td>Redis 7</td>
+      <td><code>localhost:6379</code></td>
+      <td>AOF persistence. DB 0 = dev, DB 1 = e2e tests.</td>
+    </tr>
+    <tr>
+      <td>Mailpit</td>
+      <td>
+        UI <a href="http://localhost:8025">http://localhost:8025</a>, SMTP
+        <code>localhost:1025</code>
+      </td>
+      <td>Catches every email (verification, reset, invites, receipts).</td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  Look inside the database with <code>pnpm --filter @repo/api db:studio</code> (Prisma Studio in the
+  browser), or any Postgres client (TablePlus, DBeaver, <code>psql</code>):
+</p>
+<pre class="cmd"><code>docker compose exec postgres psql -U edu -d edu
+\dt                       -- list tables
+select public_id, email from users limit 5;</code></pre>
+
+<h2>5. Create the schema and load initial data</h2>
+<pre
+  class="cmd"
+><code>pnpm --filter @repo/api db:generate   # generate the Prisma client into apps/api/src/generated
+pnpm --filter @repo/api db:deploy     # apply every migration in apps/api/prisma/migrations
+pnpm --filter @repo/api db:seed       # run the seeders</code></pre>
+<p>
+  Seeders run in this order (<code>apps/api/src/seed/seeders/index.ts</code>). Each is idempotent;
+  "once" seeders are recorded in <code>seed_runs</code> and skipped next time.
+</p>
+<table>
+  <thead>
+    <tr>
+      <th>Seeder</th>
+      <th>Inserts</th>
+      <th>Runs</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>exams</code></td>
+      <td>RPSC Programmer, RPSC Assistant Computer Programmer, DoIT Informatics Assistant</td>
+      <td>every seed (upsert)</td>
+    </tr>
+    <tr>
+      <td><code>exam-content</code></td>
+      <td>Starter summary, pattern rows and FAQs for the exam pages</td>
+      <td>once</td>
+    </tr>
+    <tr>
+      <td><code>reserved-usernames</code></td>
+      <td>~57 names students can't take (admin, support, route names…)</td>
+      <td>once</td>
+    </tr>
+    <tr>
+      <td><code>permissions-and-roles</code></td>
+      <td>
+        14 permission keys and 5 system roles (Super Admin, Admin, Content Manager, …) from
+        <code>@repo/types</code>
+      </td>
+      <td>every seed (sync)</td>
+    </tr>
+    <tr>
+      <td><code>demo-content</code></td>
+      <td>
+        3 subjects, 12 practice questions, a free and a premium test, 3 notes (RPSC Programmer)
+      </td>
+      <td>once; skipped in production unless <code>SEED_DEMO=true</code></td>
+    </tr>
+    <tr>
+      <td><code>demo-plans</code></td>
+      <td>"RPSC Programmer — 6 months" ₹499 and "All exams — 1 year" ₹999</td>
+      <td>once; skipped in production unless <code>SEED_DEMO=true</code></td>
+    </tr>
+  </tbody>
+</table>
+<div class="callout">
+  <b>No admin is seeded.</b> Create the first Super Admin with the CLI. It prints an invite link
+  (and emails it to Mailpit):
+  <pre class="cmd"><code>pnpm --filter @repo/api cli admin:invite-super you@example.com</code></pre>
+  Open the link, set a password, scan the QR code with an authenticator app (Google Authenticator,
+  1Password, …), and you're signed in to the admin panel. Students simply register on the web app.
+</div>
+
+<h2>6. Start the servers</h2>
+<pre class="cmd"><code>pnpm dev</code></pre>
+<p>
+  Turbo builds <code>@repo/types</code> and generates the Prisma client first, then runs all three
+  apps in watch mode:
+</p>
+<table>
+  <thead>
+    <tr>
+      <th>App</th>
+      <th>URL</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Student site</td>
+      <td>
+        <a href="http://localhost:3000">http://localhost:3000</a> (redirects to <code>/en</code>)
+      </td>
+    </tr>
+    <tr>
+      <td>Admin panel</td>
+      <td><a href="http://localhost:3001">http://localhost:3001</a></td>
+    </tr>
+    <tr>
+      <td>API</td>
+      <td><a href="http://localhost:4000/api/v1/health">http://localhost:4000/api/v1/health</a></td>
+    </tr>
+    <tr>
+      <td>Swagger (dev only)</td>
+      <td><a href="http://localhost:4000/api/docs">http://localhost:4000/api/docs</a></td>
+    </tr>
+    <tr>
+      <td>Mailpit</td>
+      <td><a href="http://localhost:8025">http://localhost:8025</a></td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  Run one app only: <code>pnpm --filter @repo/api dev</code> (or <code>@repo/web</code>,
+  <code>@repo/admin</code>).
+</p>
+
+<h3>Try it</h3>
+<ol>
+  <li>Register at <code>/en/register</code>; open the verification email in Mailpit.</li>
+  <li>Onboard (pick RPSC Programmer), take the free demo test, see your score and rank.</li>
+  <li>
+    Buy a demo plan: the mock gateway shows <em>Pay</em> / <em>Fail</em>. The premium test unlocks.
+  </li>
+  <li>
+    In the admin panel: create a question, submit it for review, publish it; check the activity log.
+  </li>
+</ol>
+
+<h2>7. Checks and tests</h2>
+<pre class="cmd"><code>pnpm lint
+pnpm typecheck
+pnpm test                                  # unit tests in every package (Vitest)
+pnpm --filter @repo/api test:e2e           # API e2e against edu_test (Docker must be running)
+pnpm --filter @repo/web test:e2e           # Playwright in Chrome (starts api + web if not running)
+pnpm --filter @repo/admin test:e2e
+pnpm format                                # Prettier</code></pre>
+
+<h2>8. Database changes (the migration workflow)</h2>
+<ol>
+  <li>Edit a model in <code>apps/api/prisma/schema/&lt;domain&gt;.prisma</code>.</li>
+  <li>
+    <code>pnpm --filter @repo/api db:migrate:create --name add_something</code> creates the SQL
+    without applying it.
+  </li>
+  <li>
+    Read the SQL in <code>prisma/migrations/&lt;timestamp&gt;_add_something/migration.sql</code>;
+    add anything Prisma can't express (partial indexes, CHECK constraints, sequences).
+  </li>
+  <li>
+    <code>pnpm --filter @repo/api db:migrate</code> applies it; <code>db:generate</code> refreshes
+    the client.
+  </li>
+</ol>
+<div class="callout warn">
+  Never use <code>prisma db push</code>, never edit a migration that has been applied anywhere, and
+  never put real secrets in code or in <code>.env.example</code> files.
+</div>
+
+<h2>9. Production</h2>
+<p>
+  The full stack runs in Docker behind a Cloudflare Tunnel. The step-by-step guide is
+  <code>docs/DEPLOYMENT.md</code>; in short:
+</p>
+<pre
+  class="cmd"
+><code>cp .env.production.example .env.production   # DOMAIN, TUNNEL_ID, secrets, SMTP, Razorpay
+./scripts/prod.sh tunnel-config
+./scripts/prod.sh up -d --build              # migrate runs before the API starts
+./scripts/prod.sh invite-admin you@example.com
+./scripts/prod.sh backup                     # nightly anyway; also verify-backup / restore</code></pre>
+
+<h2>10. Rebuilding the skeleton yourself</h2>
+<p>
+  Phase 0 was written by hand rather than with generators, but these commands produce the same
+  starting points if you want to type the project from zero:
+</p>
+<pre class="cmd"><code>mkdir edu-platform &amp;&amp; cd edu-platform &amp;&amp; git init
+pnpm init                                   # root package.json; add "packageManager": "pnpm@9.15.9"
+printf 'packages:\n  - "apps/*"\n  - "packages/*"\n' &gt; pnpm-workspace.yaml
+pnpm add -Dw turbo prettier
+
+# API (NestJS) — then switch it to ESM ("type": "module", NodeNext) like apps/api
+pnpm dlx @nestjs/cli new apps/api --package-manager pnpm --skip-git
+
+# Next.js apps
+pnpm create next-app@latest apps/web --ts --tailwind --eslint --app --no-src-dir --use-pnpm
+pnpm create next-app@latest apps/admin --ts --tailwind --eslint --app --no-src-dir --use-pnpm
+
+# Shared UI with shadcn (run inside packages/ui after creating its package.json)
+pnpm dlx shadcn@latest init
+pnpm dlx shadcn@latest add button card input
+
+# Prisma in the API
+pnpm --filter @repo/api add @prisma/client @prisma/adapter-pg pg
+pnpm --filter @repo/api add -D prisma
+pnpm --filter @repo/api exec prisma init</code></pre>
+<p>
+  Then follow <a href="phase-00.html">Phase 0</a> file by file: each generated file is replaced or
+  adjusted exactly as its diff shows.
+</p>

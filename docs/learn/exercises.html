@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exercises · RPSC Exam Prep build guide</title><link rel="stylesheet" href="style.css"></head>
+<body><nav class="side"><a class="brand" href="index.html">Build guide</a>
+<a href="index.html">Overview</a>
+<a href="setup.html">Set up from scratch</a>
+<div class="group">Phases</div>
+<a href="phase-00.html">0. Monorepo and infrastructure</a>
+<a href="phase-01.html">1. API foundation</a>
+<a href="phase-02.html">2. Users, profiles and authentication</a>
+<a href="phase-03.html">3. Web app foundation</a>
+<a href="phase-04.html">4. Admin access control and admin panel</a>
+<a href="phase-05.html">5. Content and tests</a>
+<a href="phase-06.html">6. Plans, payments and subscriptions</a>
+<a href="phase-07.html">7. Referrals, affiliates and points</a>
+<a href="phase-08.html">8. Public profiles and leaderboards</a>
+<a href="phase-09.html">9. Marketing site and SEO</a>
+<a href="phase-10.html">10. PWA, push notifications and QR login</a>
+<a href="phase-11.html">11. Production deployment</a>
+<a href="phase-12.html">12. Modules folder refactor</a>
+<div class="group">Practice</div>
+<a href="exercises.html" class="on">Exercises + solutions</a></nav><main><h1>Exercises with solutions</h1>
+<p>Rebuild the important pieces by hand, in the same order as the phases. Each exercise says what to build and how to check it. Try it first, then open <em>Hints</em>, and only then <em>Solution</em>, which explains the approach and shows the real code from this repository.</p>
+<p>Work on a throwaway branch (<code>git switch -c practice</code>), delete or rename the real file you are rebuilding, write your own version, then run the tests named in the exercise. Compare with the solution, then <code>git restore</code> the original.</p><section><h2 id="p0">Phase 0: Monorepo and storage</h2><p>Goal: be able to create the workspace and the first shared building blocks without looking.</p><article class="exercise" id="p0-1">
+<h3>0.1 Wire a new shared package into the monorepo</h3>
+<div class="task"><p>Create <code>packages/hello</code> exporting <code>greet(name: string): string</code>, build it to <code>dist/</code> like <code>@repo/types</code>, and use it from <code>apps/api</code> (log the greeting at startup). <code>pnpm build</code> must build <code>hello</code> before <code>api</code> without you telling it to.</p></div>
+<details><summary>Hints</summary><ul><li>The package needs <code>name</code>, <code>type: &quot;module&quot;</code>, an <code>exports</code> field pointing at <code>dist/index.js</code> and a <code>build</code> script.</li><li>Add <code>&quot;@repo/hello&quot;: &quot;workspace:*&quot;</code> to the API's dependencies and run <code>pnpm install</code>.</li><li>Turbo's <code>&quot;dependsOn&quot;: [&quot;^build&quot;]</code> is what orders the builds.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Copy the shape of <code>packages/types/package.json</code> (name, <code>exports</code>, <code>files</code>, <code>build: tsc -p tsconfig.build.json</code>) and its <code>tsconfig.build.json</code>. Because <code>turbo.json</code> says <code>build</code> depends on <code>^build</code>, Turbo sees the workspace dependency and builds <code>@repo/hello</code> first. Check with <code>pnpm build --dry=json</code> or just <code>pnpm --filter @repo/api build</code>, which builds dependencies too.</p></details>
+</article>
+<article class="exercise" id="p0-2">
+<h3>0.2 Reject unsafe storage keys</h3>
+<div class="task"><p>Write <code>assertValidKey(key)</code> that throws for keys that could escape the storage folder or behave differently on disk and S3: empty, longer than 512 chars, containing <code>\</code>, control characters, or segments that are empty, <code>.</code> or <code>..</code>. Then run <code>pnpm --filter @repo/api test -- local-disk</code>.</p></div>
+<details><summary>Hints</summary><ul><li>Split on <code>/</code> and inspect each segment.</li><li><code>a//b</code> has an empty segment; <code>/abs</code> too.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Splitting on <code>/</code> turns every rule about paths into a rule about segments, so <code>../x</code>, <code>a/./b</code>, <code>/abs</code> and <code>a//b</code> are all caught the same way. Both drivers call this same function, which keeps keys portable between local disk and S3.</p><p class="muted">From <code>apps/api/src/storage/storage.types.ts</code></p><pre class="code">/**
+ * Rejects keys that could escape the storage root or behave differently
+ * between drivers: absolute paths, &quot;..&quot;, backslashes, empty segments,
+ * control characters. Shared by both drivers so keys stay portable.
+ */
+export function assertValidKey(key: string): void {
+  const segments = key.split(&quot;/&quot;);
+  const invalid =
+    key.length === 0 ||
+    key.length &gt; 512 ||
+    key.includes(&quot;\\&quot;) ||
+    // eslint-disable-next-line no-control-regex
+    /[\u0000-\u001f]/.test(key) ||
+    segments.some((s) =&gt; s === &quot;&quot; || s === &quot;.&quot; || s === &quot;..&quot;);
+  if (invalid) throw new InvalidStorageKeyError(key);
+}</pre></details>
+</article>
+<article class="exercise" id="p0-3">
+<h3>0.3 Signed, expiring file links</h3>
+<div class="task"><p>Design the local driver's signed URL: <code>/files/&lt;key&gt;?exp=&lt;unix seconds&gt;&amp;sig=&lt;hmac&gt;</code>. Write <code>sign(key, exp)</code> and <code>verify(key, exp, sig, now)</code> with Node's <code>crypto</code>. A link must stop working after <code>exp</code>, and changing the key or <code>exp</code> must break the signature.</p></div>
+<details><summary>Hints</summary><ul><li>HMAC-SHA256 over <code>${key}:${exp}</code> with <code>STORAGE_SIGNING_SECRET</code>.</li><li>Compare with <code>timingSafeEqual</code>, not <code>===</code>.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Sign both the key and the expiry so neither can be edited. Verify by recomputing the HMAC and comparing in constant time (a plain <code>===</code> leaks how many leading characters matched), then check <code>exp &gt; now</code>. Read <code>apps/api/src/storage/adapters/local-disk.adapter.ts</code> and <code>files.controller.ts</code> for the real version.</p></details>
+</article></section>
+<section><h2 id="p1">Phase 1: API foundation</h2><p>Goal: the request lifecycle (config → pipes → filters → interceptors) and Prisma workflow.</p><article class="exercise" id="p1-1">
+<h3>1.1 Fail-fast environment validation</h3>
+<div class="task"><p>Write <code>validateEnv(raw)</code> that runs the Zod schema on <code>process.env</code>, treats blank <code>KEY=</code> values as unset (so defaults apply), and throws one error listing every problem. Run <code>pnpm --filter @repo/api test -- env.schema</code>.</p></div>
+<details><summary>Hints</summary><ul><li>Filter out entries whose value is a whitespace-only string before parsing.</li><li><code>z.prettifyError</code> formats all issues.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Blank values are removed first, otherwise <code>PORT=</code> would fail the number check instead of using the default. <code>safeParse</code> collects every issue, so the developer fixes everything in one go.</p><p class="muted">From <code>apps/api/src/config/env.schema.ts</code></p><pre class="code">/**
+ * Parses raw env. Blank values (`KEY=` lines in .env) count as &quot;not set&quot;,
+ * so defaults apply instead of failing URL/enum checks.
+ */
+export function validateEnv(raw: Record&lt;string, unknown&gt;): Env {
+  const cleaned = Object.fromEntries(
+    Object.entries(raw).filter(([, v]) =&gt; !(typeof v === &quot;string&quot; &amp;&amp; v.trim() === &quot;&quot;)),
+  );
+  const result = envSchema.safeParse(cleaned);
+  if (!result.success) {
+    throw new Error(`Invalid environment configuration:\n${z.prettifyError(result.error)}`);
+  }
+  return result.data;
+}</pre></details>
+</article>
+<article class="exercise" id="p1-2">
+<h3>1.2 Validate bodies with shared Zod schemas</h3>
+<div class="task"><p>Write <code>createZodDto(schema)</code> so a controller can write <code>class LoginDto extends createZodDto(loginSchema) {}</code> and a global pipe validates <code>@Body() body: LoginDto</code> with that schema.</p></div>
+<details><summary>Hints</summary><ul><li>The class needs a static reference to the schema that the pipe can find via <code>metadata.metatype</code>.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>The DTO class only carries the schema as a static property; the global <code>ZodValidationPipe</code> reads <code>metadata.metatype.schema</code> and parses the value, turning Zod issues into a 400 with <code>details</code>. The same schema is used by the web form.</p><p class="muted">From <code>apps/api/src/common/pipes/zod-validation.pipe.ts</code></p><pre class="code">export function createZodDto&lt;S extends z.ZodType&gt;(schema: S): ZodDto&lt;S&gt; {
+  class Dto {
+    static readonly zodSchema = schema;
+  }
+  return Dto as unknown as ZodDto&lt;S&gt;;
+}</pre></details>
+</article>
+<article class="exercise" id="p1-3">
+<h3>1.3 One error format for everything</h3>
+<div class="task"><p>Write an exception filter that returns <code>{ error: { code, message, details?, requestId } }</code> for every error: <code>HttpException</code>s keep their status; Prisma P2002 becomes 409 and P2025 404; anything else becomes 500 <strong>without</strong> leaking the message. Run <code>pnpm --filter @repo/api test -- all-exceptions</code>.</p></div>
+<details><summary>Hints</summary><ul><li><code>@Catch()</code> with no arguments catches everything.</li><li>Log the real error for 500s; send a generic message.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Map known error types to status + code, default to 500. The request id ties the response to the log line, which is how you debug a 500 the user reports.</p><p class="muted">From <code>apps/api/src/common/filters/all-exceptions.filter.ts</code></p><pre class="code">/**
+ * Turns every thrown error into the `{ error: {...} }` shape from @repo/types.
+ * Unknown errors become a generic 500 so internals (SQL, stack traces) never
+ * reach the client; the full error is logged with the request id instead.
+ */
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger(&quot;ExceptionFilter&quot;);
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    if (host.getType() !== &quot;http&quot;) throw exception;
+    const ctx = host.switchToHttp();
+    const req = ctx.getRequest&lt;Request &amp; { id?: string }&gt;();
+    const res = ctx.getResponse&lt;Response&gt;();
+
+    const err = normalize(exception);
+    if (err.status &gt;= 500) {
+      if (exception instanceof HttpException) {
+        // Thrown on purpose (e.g. 503 &quot;not configured&quot;): one line, no stack.
+        this.logger.warn(
+          { requestId: req.id, code: err.code },
+          `${err.status} on ${req.method} ${req.url}: ${err.message}`,
+        );
+      } else {
+        this.logger.error(
+          { err: exception, requestId: req.id },
+          `Unhandled error on ${req.method} ${req.url}`,
+        );
+      }
+    }
+
+    const body: ApiErrorBody = {
+      error: {
+        code: err.code,
+        message: err.message,
+        statusCode: err.status,
+        ...(err.details ? { details: err.details } : {}),
+        requestId: req.id ? String(req.id) : undefined,
+        path: req.originalUrl ?? req.url,
+        timestamp: new Date().toISOString(),
+      },
+    };
+    if (!res.headersSent) res.status(err.status).json(body);
+  }
+}</pre></details>
+</article>
+<article class="exercise" id="p1-4">
+<h3>1.4 Pagination helper</h3>
+<div class="task"><p>Write <code>toSkipTake({ page, pageSize })</code> for Prisma (<code>page</code> starts at 1).</p></div>
+
+<details class="solution"><summary>Solution</summary><p><code>skip = (page - 1) * pageSize</code>, <code>take = pageSize</code>. The query schema in <code>@repo/types</code> already clamps <code>pageSize</code>.</p><p class="muted">From <code>apps/api/src/common/pagination/pagination.ts</code></p><pre class="code">/** Converts page/pageSize into Prisma's skip/take. */
+export function toSkipTake(query: PaginationQuery): { skip: number; take: number } {
+  return { skip: (query.page - 1) * query.pageSize, take: query.pageSize };
+}</pre></details>
+</article>
+<article class="exercise" id="p1-5">
+<h3>1.5 Your first migration, the right way</h3>
+<div class="task"><p>Add a model <code>Announcement { id, title, body, createdAt, updatedAt }</code> mapped to <code>announcements</code>. Create the migration with <code>db:migrate:create --name add_announcements</code>, read the SQL, apply it with <code>db:migrate</code>, regenerate the client. Then delete your work: <code>git restore</code>, drop the table, and remove the migration folder.</p></div>
+<details><summary>Hints</summary><ul><li>Copy conventions from <code>prisma/schema/system.prisma</code> (UUID v7 id, <code>@map</code>, <code>@@map</code>).</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>The point is the workflow: <code>--create-only</code> gives you a chance to review or hand-edit SQL before it touches any database. Applied migrations are history; you never edit them, you add new ones.</p></details>
+</article></section>
+<section><h2 id="p2">Phase 2: Authentication</h2><p>Goal: understand sessions as refresh-token families, and the small pure helpers around users.</p><article class="exercise" id="p2-1">
+<h3>2.1 Refresh-token rotation with reuse detection</h3>
+<div class="task"><p>Implement <code>SessionService.rotate(rawToken, meta)</code>: look the token up by its SHA-256 hash; refuse revoked/expired/wrong-audience tokens; if it was <strong>already rotated</strong>, revoke the whole session (unless it was rotated within a short grace window, for two tabs refreshing together); otherwise claim it atomically and issue a new pair in the same family. Run <code>pnpm --filter @repo/api test -- session.service</code>.</p></div>
+<details><summary>Hints</summary><ul><li>&quot;Claim atomically&quot; = <code>updateMany({ where: { id, rotatedAt: null } , data: { rotatedAt: now } })</code> and check <code>count === 1</code>.</li><li>The family id is the session id; revoking a session revokes all tokens in the family.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>A refresh token can be used once. If an old one comes back, either the user or a thief has a copy, and you can't tell which, so the safe move is to end the session. The conditional <code>updateMany</code> closes the race where two requests use the same token at the same moment.</p><p class="muted">From <code>apps/api/src/modules/auth/session.service.ts</code></p><pre class="code">  /**
+   * Exchanges a refresh token for a new pair. The old token is single-use.
+   * Reusing a rotated token (outside the grace window) revokes the whole
+   * session: either the user or an attacker has a stolen copy.
+   */
+  async rotate(
+    rawToken: string,
+    meta: RequestMeta,
+    audience: SessionAudience = &quot;user&quot;,
+  ): Promise&lt;IssuedTokens &amp; { userId: string }&gt; {
+    const token = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: sha256(rawToken) },
+      include: { user: { select: { isActive: true, deletedAt: true } } },
+    });
+    const now = this.now();
+
+    // A user refresh token can't mint admin tokens (or the reverse).
+    if (!token || token.revokedAt || token.audience !== audience) {
+      throw new AuthError(&quot;SESSION_INVALID&quot;, &quot;Please sign in again&quot;);
+    }
+
+    if (token.rotatedAt) {
+      if (now.getTime() - token.rotatedAt.getTime() &lt;= ROTATION_GRACE_MS) {
+        throw new AuthError(&quot;REFRESH_RACE&quot;, &quot;Token was just refreshed; retry&quot;);
+      }
+      await this.revokeSession(token.userId, token.familyId);
+      this.logger.warn(
+        { userId: token.userId, sessionId: token.familyId, ip: meta.ip },
+        &quot;Refresh token reuse detected; session revoked&quot;,
+      );
+      throw new AuthError(
+        &quot;SESSION_REVOKED&quot;,
+        &quot;Session ended for security reasons. Please sign in again&quot;,
+      );
+    }
+
+    if (token.expiresAt &lt;= now)
+      throw new AuthError(&quot;SESSION_EXPIRED&quot;, &quot;Session expired. Please sign in again&quot;);
+    if (!token.user.isActive || token.user.deletedAt) {
+      await this.revokeSession(token.userId, token.familyId);
+      throw new AuthError(&quot;ACCOUNT_DISABLED&quot;, &quot;This account is disabled&quot;);
+    }
+
+    // Claim the token atomically: if two requests race, only one wins.
+    const claimed = await this.prisma.refreshToken.updateMany({
+      where: { id: token.id, rotatedAt: null, revokedAt: null },
+      data: { rotatedAt: now },
+    });
+    if (claimed.count !== 1) throw new AuthError(&quot;REFRESH_RACE&quot;, &quot;Token was just refreshed; retry&quot;);
+
+    const issued = await this.issue(
+      token.userId,
+      token.familyId,
+      meta,
+      token.sessionStartedAt,
+      audience,
+    );
+    return { ...issued, userId: token.userId };
+  }</pre></details>
+</article>
+<article class="exercise" id="p2-2">
+<h3>2.2 Default usernames</h3>
+<div class="task"><p>Write <code>generateUsername(fullName, email, attempt)</code>: lowercase letters from the name (fall back to the email's local part, then <code>user</code>), plus random digits; longer random part on later attempts. Must always match the username rules in <code>@repo/types</code>. Run <code>pnpm --filter @repo/api test -- identifiers</code>.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>Normalise, strip to <code>[a-z0-9]</code>, trim length, append digits. Retries add digits so collisions become rare.</p><p class="muted">From <code>apps/api/src/modules/users/identifiers.ts</code></p><pre class="code">/**
+ * Default username like rajesh4821 (users can change it later). Always
+ * matches USERNAME_REGEX.
+ */
+export function generateUsername(fullName: string, email: string, attempt = 0): string {
+  const firstName = fullName.trim().split(/\s+/)[0];
+  let base = asciiLetters(firstName, email.split(&quot;@&quot;)[0]).toLowerCase().slice(0, 18);
+  if (!base) base = &quot;user&quot;;
+  const digits = 4 + attempt;
+  const suffix = String(randomInt(10 ** (digits - 1), 10 ** digits));
+  const name = `${base}${suffix}`;
+  return USERNAME_REGEX.test(name) ? name : `user${suffix}`;
+}</pre></details>
+</article>
+<article class="exercise" id="p2-3">
+<h3>2.3 Profile completion</h3>
+<div class="task"><p>Write <code>profileCompletion(profile)</code> returning 0–100 over ten equally weighted items; whitespace-only text counts as empty. Run <code>pnpm --filter @repo/api test -- profile-completion</code>.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>Count filled items, <code>Math.round(filled / total * 100)</code>. Keeping it pure makes it trivial to test.</p><p class="muted">From <code>apps/api/src/modules/users/profile-completion.ts</code></p><pre class="code">export function profileCompletion(p: CompletionInput): number {
+  const checks = [
+    Boolean(p.fullName?.trim()),
+    Boolean(p.username),
+    Boolean(p.avatarKey),
+    Boolean(p.bio?.trim()),
+    Boolean(p.phone),
+    Boolean(p.qualification?.trim()),
+    Boolean(p.district),
+    Boolean(p.city?.trim()),
+    p.targetExamCount &gt; 0,
+    p.emailVerified,
+  ];
+  return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+}</pre></details>
+</article>
+<article class="exercise" id="p2-4">
+<h3>2.4 Deny by default</h3>
+<div class="task"><p>Explain (or rebuild) how every route requires a signed-in user unless marked <code>@Public()</code>. Which file registers the guard globally, and how does the guard read the decorator?</p></div>
+
+<details class="solution"><summary>Solution</summary><p><code>JwtAuthGuard</code> is registered as an <code>APP_GUARD</code> provider, so it runs for every route. <code>@Public()</code> is <code>SetMetadata(IS_PUBLIC, true)</code>; the guard asks the <code>Reflector</code> for that metadata on the handler and class and skips authentication if it is set. Forgetting a decorator therefore fails closed (401), never open.</p></details>
+</article></section>
+<section><h2 id="p3">Phase 3: Web foundation</h2><article class="exercise" id="p3-1">
+<h3>3.1 Route access decisions</h3>
+<div class="task"><p>Write <code>decideAccess(pathname, search, { access, sessionHint })</code> for the proxy: protected page without an access cookie → <code>/refresh?next=…</code> if the session hint exists, else <code>/login?next=…</code>; login/register while signed in → dashboard; keep the locale prefix. Run <code>pnpm --filter @repo/web test -- route-access</code>.</p></div>
+<details><summary>Hints</summary><ul><li>First split <code>/hi/dashboard/x</code> into <code>hi</code> and <code>/dashboard/x</code>.</li><li>Encode <code>next</code> with <code>encodeURIComponent</code>.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Making it a pure function (no Next.js objects) means every branch can be unit tested. It is only optimistic: the API still enforces everything.</p><p class="muted">From <code>apps/web/lib/route-access.ts</code></p><pre class="code">/**
+ * Optimistic routing check (the API still enforces everything):
+ * - protected page, access cookie present → allow
+ * - protected page, only the session hint → silent refresh page, then back
+ * - protected page, nothing → login, then back
+ * - login/register while signed in → dashboard
+ */
+export function decideAccess(
+  pathname: string,
+  search: string,
+  cookies: { access: boolean; sessionHint: boolean },
+): AccessDecision {
+  const { locale, rest } = splitLocale(pathname);
+  if (matches(rest, PROTECTED_PREFIXES) &amp;&amp; !cookies.access) {
+    const next = encodeURIComponent(pathname + search);
+    return {
+      action: &quot;redirect&quot;,
+      to: cookies.sessionHint ? `/${locale}/refresh?next=${next}` : `/${locale}/login?next=${next}`,
+    };
+  }
+  if (matches(rest, GUEST_ONLY) &amp;&amp; cookies.access) {
+    return { action: &quot;redirect&quot;, to: `/${locale}/dashboard` };
+  }
+  return { action: &quot;allow&quot; };
+}</pre></details>
+</article>
+<article class="exercise" id="p3-2">
+<h3>3.2 Safe redirects after login</h3>
+<div class="task"><p>Write <code>safeNext(value, fallback)</code> that only allows same-site paths (starts with one <code>/</code>, not <code>//</code>, no backslashes) to prevent open redirects.</p></div>
+
+<details class="solution"><summary>Solution</summary><p><code>//evil.com</code> and <code>/\evil.com</code> are treated by browsers as other hosts, which is why they are rejected.</p><p class="muted">From <code>apps/web/lib/safe-path.ts</code></p><pre class="code">/**
+ * Only same-site relative paths are allowed as post-login redirects
+ * (`?next=`), so links like /login?next=https://evil.com can't bounce
+ * users off-site after they sign in.
+ */
+export function safeNext(value: string | null | undefined, fallback: string): string {
+  if (!value || !value.startsWith(&quot;/&quot;) || value.startsWith(&quot;//&quot;) || value.includes(&quot;\\&quot;))
+    return fallback;
+  return value;
+}</pre></details>
+</article>
+<article class="exercise" id="p3-3">
+<h3>3.3 One shared silent refresh</h3>
+<div class="task"><p>In a fetch wrapper, when several requests get 401 at once, only <strong>one</strong> <code>POST /auth/refresh</code> may run; the others wait for it and then retry once. Sketch it, then compare with <code>apps/web/lib/api/client.ts</code>.</p></div>
+<details><summary>Hints</summary><ul><li>Keep a module-level <code>let refreshing: Promise&lt;boolean&gt; | null</code>.</li><li>Clear it when the promise settles, not on a timer.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Store the in-flight refresh promise; every 401 awaits the same promise. After it resolves, retry the original request once; if refresh failed, send the user to login. Running several refreshes in parallel would trip reuse detection from exercise 2.1 and log the user out.</p></details>
+</article></section>
+<section><h2 id="p4">Phase 4: Admin access control</h2><article class="exercise" id="p4-1">
+<h3>4.1 Permission guard</h3>
+<div class="task"><p>Write a guard that reads <code>@RequirePermissions(&quot;a&quot;, &quot;b&quot;)</code> metadata and allows the request only if the current admin's permission set contains all of them; respond 403 with <code>details.required</code>.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>Same <code>Reflector</code> pattern as <code>@Public()</code>. Permissions are loaded fresh per request by the admin JWT strategy, so a role change applies immediately.</p><p class="muted">From <code>apps/api/src/modules/admin/access/permissions.guard.ts</code></p><pre class="code">@Injectable()
+export class PermissionsGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const targets = [context.getHandler(), context.getClass()];
+    if (this.reflector.getAllAndOverride&lt;boolean&gt;(IS_ADMIN_PUBLIC, targets)) return true;
+    const required =
+      this.reflector.getAllAndMerge&lt;PermissionKey[]&gt;(REQUIRED_PERMISSIONS, targets) ?? [];
+    const admin = context.switchToHttp().getRequest&lt;Request &amp; { admin?: AdminPrincipal }&gt;().admin;
+    if (!admin) return false;
+    if (!hasPermissions(admin, required)) {
+      throw new ForbiddenException({
+        code: &quot;MISSING_PERMISSION&quot;,
+        message: &quot;You don't have permission to do this&quot;,
+        details: { required: required.filter((p) =&gt; !admin.permissions.has(p)) },
+      });
+    }
+    return true;
+  }
+}</pre></details>
+</article>
+<article class="exercise" id="p4-2">
+<h3>4.2 TOTP codes that can't be replayed</h3>
+<div class="task"><p>TOTP codes are valid for 30 s (±1 step drift). How do you stop the same code being used twice? Write the update that accepts a code only if its time step is greater than the last one used.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>Store <code>last_totp_step</code> on the admin. Accept the code only with a conditional update: <code>updateMany({ where: { id, OR: [{ lastTotpStep: null }, { lastTotpStep: { lt: step } }] }, data: { lastTotpStep: step } })</code> and <code>count === 1</code>. Two parallel logins with the same code can't both win. See <code>apps/api/src/modules/admin/auth/</code>.</p></details>
+</article>
+<article class="exercise" id="p4-3">
+<h3>4.3 Privilege escalation rules</h3>
+<div class="task"><p>List the rules that stop an admin from giving themselves more power, then find where each is enforced in <code>apps/api/src/modules/admin/</code>.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>You can't: change your own role/scopes/status; grant permissions you don't have (in roles, invites or role changes); edit a role you hold; act on an admin with more permissions; demote or deactivate the last active Super Admin; edit built-in roles. They live in the admins and roles services and are covered by <code>test/admin.e2e-spec.ts</code>.</p></details>
+</article></section>
+<section><h2 id="p5">Phase 5: Content and tests</h2><article class="exercise" id="p5-1">
+<h3>5.1 Content workflow as a table</h3>
+<div class="task"><p>Implement <code>nextStatus(current, action, permissions)</code> for <code>submit</code>, <code>publish</code>, <code>reject</code>, <code>unpublish</code>: 403 if the permission is missing, 409 if the transition isn't allowed from the current status. Run <code>pnpm --filter @repo/api test -- workflow</code>.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>A rules table (<code>from</code>, <code>to</code>, <code>needs</code>) beats nested ifs: the whole state machine is visible at once and easy to test.</p><p class="muted">From <code>apps/api/src/modules/content/shared/workflow.ts</code></p><pre class="code">export function nextStatus(
+  current: ContentStatus,
+  action: WorkflowAction,
+  permissions: ReadonlySet&lt;PermissionKey&gt;,
+): ContentStatus {
+  const rule = RULES[action];
+  if (!permissions.has(rule.needs)) {
+    throw new ForbiddenException({
+      code: &quot;MISSING_PERMISSION&quot;,
+      message: `You need ${rule.needs} to ${action}`,
+      details: { required: [rule.needs] },
+    });
+  }
+  if (!rule.from.includes(current)) {
+    throw new ConflictException({
+      code: &quot;INVALID_TRANSITION&quot;,
+      message: `Can't ${action} content that is ${current.replace(&quot;_&quot;, &quot; &quot;)}`,
+    });
+  }
+  return rule.to;
+}</pre></details>
+</article>
+<article class="exercise" id="p5-2">
+<h3>5.2 Scoring without floating-point errors</h3>
+<div class="task"><p>Write <code>scoreAttempt({ answerKey, answers, marksPerQuestion, negativeMarks })</code> returning score, max, correct, wrong, unanswered. 3 wrong answers at −0.33 must give exactly −0.99. Run <code>pnpm --filter @repo/api test -- scoring</code>.</p></div>
+<details><summary>Hints</summary><ul><li>Convert marks to integer hundredths first.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Work in integers (hundredths) and divide once at the end. Iterating over the <strong>answer key</strong> ignores answers for questions that aren't in the test.</p><p class="muted">From <code>apps/api/src/modules/content/attempts/scoring.ts</code></p><pre class="code">/**
+ * Score = correct × marks − wrong × negative. Done in integer hundredths so
+ * 0.33-mark deductions don't accumulate float error (3 × 0.33 must be 0.99).
+ * Answers for questions not in the test are ignored.
+ */
+export function scoreAttempt(input: ScoreInput): ScoreResult {
+  const plus = Math.round(input.marksPerQuestion * 100);
+  const minus = Math.round(input.negativeMarks * 100);
+  let correct = 0;
+  let wrong = 0;
+  let unanswered = 0;
+  for (const [questionId, key] of Object.entries(input.answerKey)) {
+    const chosen = input.answers[questionId];
+    if (!chosen) unanswered++;
+    else if (chosen === key) correct++;
+    else wrong++;
+  }
+  const total = Object.keys(input.answerKey).length;
+  return {
+    score: (correct * plus - wrong * minus) / 100,
+    maxScore: (total * plus) / 100,
+    correct,
+    wrong,
+    unanswered,
+  };
+}</pre></details>
+</article>
+<article class="exercise" id="p5-3">
+<h3>5.3 Sanitise rich text</h3>
+<div class="task"><p>Notes are written in a rich-text editor and rendered as HTML to students. Write <code>sanitizeNoteHtml(html)</code> with an allow-list so <code>&lt;script&gt;</code>, <code>onerror=</code>, <code>javascript:</code> links and inline styles disappear. Run <code>pnpm --filter @repo/api test -- sanitize</code>.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>Allow-list (tags, attributes, URL schemes) rather than block-list: anything not explicitly allowed is removed. Sanitise on the server when saving, never trust the editor.</p><p class="muted">From <code>apps/api/src/modules/content/shared/sanitize.ts</code></p><pre class="code">/**
+ * Notes are authored as HTML in the admin editor and shown to students as
+ * HTML, so they're cleaned on save with a strict allow-list: no scripts,
+ * styles, event handlers, iframes or javascript: URLs. Even a compromised
+ * admin account can't inject code into students' browsers.
+ */
+export function sanitizeNoteHtml(html: string): string {
+  return sanitizeHtml(html, {
+    allowedTags: [
+      &quot;p&quot;,
+      &quot;br&quot;,
+      &quot;hr&quot;,
+      &quot;h2&quot;,
+      &quot;h3&quot;,
+      &quot;h4&quot;,
+      &quot;strong&quot;,
+      &quot;b&quot;,
+      &quot;em&quot;,
+      &quot;i&quot;,
+      &quot;u&quot;,
+      &quot;s&quot;,
+      &quot;sub&quot;,
+      &quot;sup&quot;,
+      &quot;blockquote&quot;,
+      &quot;code&quot;,
+      &quot;pre&quot;,
+      &quot;ul&quot;,
+      &quot;ol&quot;,
+      &quot;li&quot;,
+      &quot;a&quot;,
+      &quot;table&quot;,
+      &quot;thead&quot;,
+      &quot;tbody&quot;,
+      &quot;tr&quot;,
+      &quot;th&quot;,
+      &quot;td&quot;,
+      &quot;mark&quot;,
+    ],
+    allowedAttributes: {
+      a: [&quot;href&quot;, &quot;title&quot;, &quot;target&quot;, &quot;rel&quot;],
+      td: [&quot;colspan&quot;, &quot;rowspan&quot;],
+      th: [&quot;colspan&quot;, &quot;rowspan&quot;],
+      code: [&quot;class&quot;],
+    },
+    allowedSchemes: [&quot;http&quot;, &quot;https&quot;, &quot;mailto&quot;],
+    allowedClasses: { code: [&quot;language-*&quot;] },
+    transformTags: {
+      // External links open safely in a new tab.
+      a: sanitizeHtml.simpleTransform(&quot;a&quot;, {
+        target: &quot;_blank&quot;,
+        rel: &quot;noopener noreferrer nofollow&quot;,
+      }),
+      h1: &quot;h2&quot;,
+    },
+  }).trim();
+}</pre></details>
+</article>
+<article class="exercise" id="p5-4">
+<h3>5.4 Rank attempts in SQL</h3>
+<div class="task"><p>Write the SQL that ranks first attempts of a test by score (desc), then time taken (asc), giving equal ranks for ties.</p></div>
+
+<details class="solution"><summary>Solution</summary><pre class="code">SELECT user_id, score, time_taken_sec,
+       RANK() OVER (ORDER BY score DESC, time_taken_sec ASC) AS rank
+FROM test_attempts
+WHERE test_id = $1 AND is_ranked AND status = 'submitted';</pre><p><code>RANK()</code> gives ties the same rank and skips the next numbers (1, 1, 3). The real query is in <code>apps/api/src/modules/content/attempts/</code>.</p></details>
+</article></section>
+<section><h2 id="p6">Phase 6: Payments</h2><article class="exercise" id="p6-1">
+<h3>6.1 Verify a Razorpay checkout signature</h3>
+<div class="task"><p>Razorpay sends <code>razorpay_order_id</code>, <code>razorpay_payment_id</code> and <code>razorpay_signature</code>. Compute the expected signature (HMAC-SHA256 of <code>order_id|payment_id</code> with the key secret) and compare it safely.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>Constant-time comparison avoids leaking how much of the signature matched. A valid signature is still not enough: the server also fetches the payment from Razorpay and checks the amount.</p><p class="muted">From <code>apps/api/src/modules/payments/gateway/signatures.ts</code></p><pre class="code">/** Razorpay Checkout signature: HMAC-SHA256(order_id + &quot;|&quot; + payment_id, key_secret). */
+export function checkoutSignature(
+  secret: string,
+  gatewayOrderId: string,
+  paymentId: string,
+): string {
+  return hmacHex(secret, `${gatewayOrderId}|${paymentId}`);
+}</pre><p class="muted">From <code>apps/api/src/modules/payments/gateway/signatures.ts</code></p><pre class="code">/** Constant-time compare of two hex strings (no early exit on the first mismatch). */
+export function safeEqualHex(a: string, b: string): boolean {
+  const x = Buffer.from(a, &quot;utf8&quot;);
+  const y = Buffer.from(b, &quot;utf8&quot;);
+  return x.length === y.length &amp;&amp; timingSafeEqual(x, y);
+}</pre></details>
+</article>
+<article class="exercise" id="p6-2">
+<h3>6.2 Idempotent fulfilment</h3>
+<div class="task"><p>The browser's verify call and the webhook can arrive at the same time, or twice. Write <code>fulfil(payment)</code> so the order is marked paid, the receipt number assigned and the subscription granted <strong>exactly once</strong>.</p></div>
+<details><summary>Hints</summary><ul><li>Lock the order row: <code>SELECT … FOR UPDATE</code> inside a transaction.</li><li>If it's already paid, return early.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>The row lock serialises the two paths; the second one sees <code>paid</code> and does nothing. Webhook events are also deduplicated by their unique gateway event id.</p><p class="muted">From <code>apps/api/src/modules/payments/payments.service.ts</code></p><pre class="code">  /**
+   * Idempotent: locks the order row, applies the payment once, creates or
+   * extends the subscription, assigns the receipt number. Re-running for an
+   * already-paid order is a no-op.
+   */
+  async fulfil(payment: GatewayPayment): Promise&lt;void&gt; {
+    const rewardSettings = await this.settings.rewards();
+    const paidOrderId = await this.prisma.$transaction(async (tx) =&gt; {
+      const order = await this.lockOrder(tx, payment.gatewayOrderId);
+      if (!order) {
+        this.logger.warn({ gatewayOrderId: payment.gatewayOrderId }, &quot;Payment for unknown order&quot;);
+        return null;
+      }
+      await this.upsertPayment(tx, order.id, payment);
+      if (order.status === &quot;paid&quot; || order.status === &quot;refunded&quot;) return null;
+      if (payment.amountPaise !== order.amount_paise) {
+        // Never grant access for a payment that doesn't match the price.
+        this.logger.error(
+          { orderId: order.id, expected: order.amount_paise, got: payment.amountPaise },
+          &quot;Payment amount mismatch&quot;,
+        );
+        return null;
+      }
+      const [next] = await tx.$queryRaw&lt;
+        { seq: bigint }[]
+      &gt;`SELECT nextval('order_receipt_seq') AS seq`;
+      const seq = next!.seq;
+      const now = new Date();
+      if (order.points_used &gt; 0 &amp;&amp; order.points_released_at) {
+        // Reserved points went back (failed/abandoned) but the payment arrived: take them again.
+        const again = await this.points.debit(tx, {
+          userId: order.user_id,
+          points: order.points_used,
+          type: &quot;redeem&quot;,
+          source: &quot;order&quot;,
+          referenceId: order.id,
+          note: &quot;Used on a completed order&quot;,
+          allowPartial: true,
+        });
+        const got = again ? -again.points : 0;
+        if (got &lt; order.points_used)
+          this.logger.warn(
+            { orderId: order.id, expected: order.points_used, got },
+            &quot;Points no longer available for a late payment&quot;,
+          );
+      }
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          status: &quot;paid&quot;,
+          paidAt: now,
+          failedAt: null,
+          pointsReleasedAt: null,
+          receiptNo: `RCPT-${String(seq).padStart(6, &quot;0&quot;)}`,
+        },
+      });
+      await this.referrals.qualify(
+        tx,
+        { id: order.id, userId: order.user_id, paidAt: now },
+        rewardSettings,
+      );
+      const plan = await tx.plan.findUniqueOrThrow({ where: { id: order.plan_id } });
+      const current = await tx.subscription.findFirst({
+        where: {
+          userId: order.user_id,
+          examId: plan.examId,
+          status: &quot;active&quot;,
+          endsAt: { gt: now },
+        },
+        orderBy: { endsAt: &quot;desc&quot; },
+      });
+      await tx.subscription.create({
+        data: {
+          userId: order.user_id,
+          planId: plan.id,
+          orderId: order.id,
+          examId: plan.examId,
+          ...subscriptionWindow(now, current?.endsAt ?? null, plan.durationDays),
+          source: &quot;purchase&quot;,
+        },
+      });
+      return order.id;
+    });
+    if (paidOrderId) {
+      this.logger.log({ orderId: paidOrderId }, &quot;Order paid&quot;);
+      this.events.emit(ORDER_PAID, { orderId: paidOrderId } satisfies OrderEvent);
+    }
+  }</pre></details>
+</article></section>
+<section><h2 id="p7">Phase 7: Rewards</h2><article class="exercise" id="p7-1">
+<h3>7.1 How many points can be used?</h3>
+<div class="task"><p>Write <code>usablePoints({ payablePaise, balance, pointValuePaise, maxRedeemPercent, minChargePaise })</code>: at most <code>maxRedeemPercent</code> of the order, never below the gateway's minimum charge, never more than the balance. Run <code>pnpm --filter @repo/types test -- rewards</code>.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>Compute the cap in paise, convert to points with <code>floor</code>, clamp to the balance and to ≥ 0. It lives in <code>@repo/types</code> so checkout UI and API agree.</p><p class="muted">From <code>packages/types/src/rewards.ts</code></p><pre class="code">/** Points worth at most `percent` of `paise`, never more than `balance`. */
+export function usablePoints(opts: {
+  payablePaise: number;
+  balance: number;
+  pointValuePaise: number;
+  maxRedeemPercent: number;
+  /** The gateway's minimum charge; points never take the total below it. */
+  minChargePaise?: number;
+}): number {
+  const minCharge = opts.minChargePaise ?? 100;
+  const capPaise = Math.min(
+    Math.floor((opts.payablePaise * opts.maxRedeemPercent) / 100),
+    Math.max(0, opts.payablePaise - minCharge),
+  );
+  return Math.max(0, Math.min(opts.balance, Math.floor(capPaise / opts.pointValuePaise)));
+}</pre></details>
+</article>
+<article class="exercise" id="p7-2">
+<h3>7.2 Spend points FIFO without overspending</h3>
+<div class="task"><p>Write <code>debit(tx, { userId, points })</code>: lock the user, read unexpired lots with remaining points ordered by soonest expiry, take from each until done, record which lots were used, and fail with <code>INSUFFICIENT_POINTS</code> if there aren't enough.</p></div>
+<details><summary>Hints</summary><ul><li><code>pg_advisory_xact_lock(hashtextextended(userId, 7))</code> serialises writes per user until the transaction ends.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Without the lock, two parallel checkouts both read 100 points and both spend 60. Recording allocations lets a refund put points back into the exact lots they came from.</p><p class="muted">From <code>apps/api/src/modules/rewards/points.service.ts</code></p><pre class="code">  async lock(tx: Tx, userId: string): Promise&lt;void&gt; {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${userId}, 7))`;
+  }</pre><p class="muted">From <code>apps/api/src/modules/rewards/points.service.ts</code></p><pre class="code">  /**
+   * Spends points FIFO by expiry. Throws INSUFFICIENT_POINTS unless
+   * `allowPartial`, in which case it takes what's there (possibly nothing → null).
+   */
+  async debit(
+    tx: Tx,
+    input: {
+      userId: string;
+      points: number;
+      type: Extract&lt;PointTxType, &quot;redeem&quot; | &quot;admin_adjust&quot;&gt;;
+      source: PointSource;
+      referenceId?: string | null;
+      note?: string | null;
+      createdById?: string | null;
+      allowPartial?: boolean;
+    },
+  ) {
+    if (input.points &lt;= 0) throw new Error(&quot;debit needs positive points&quot;);
+    await this.lock(tx, input.userId);
+    const now = new Date();
+    const lots = await tx.pointTransaction.findMany({
+      where: { userId: input.userId, remaining: { gt: 0 }, ...unexpired(now) },
+      orderBy: [{ expiresAt: { sort: &quot;asc&quot;, nulls: &quot;last&quot; } }, { createdAt: &quot;asc&quot; }],
+      select: { id: true, remaining: true },
+    });
+    const available = lots.reduce((s, l) =&gt; s + l.remaining, 0);
+    if (available &lt; input.points &amp;&amp; !input.allowPartial)
+      throw new ConflictException({
+        code: &quot;INSUFFICIENT_POINTS&quot;,
+        message: `Only ${available} points available`,
+      });
+    let left = Math.min(input.points, available);
+    if (left === 0) return null;
+    const allocations: Allocation[] = [];
+    for (const lot of lots) {
+      if (left === 0) break;
+      const take = Math.min(lot.remaining, left);
+      allocations.push({ lotId: lot.id, points: take });
+      await tx.pointTransaction.update({
+        where: { id: lot.id },
+        data: { remaining: { decrement: take } },
+      });
+      left -= take;
+    }
+    const total = allocations.reduce((s, a) =&gt; s + a.points, 0);
+    return tx.pointTransaction.create({
+      data: {
+        userId: input.userId,
+        points: -total,
+        type: input.type,
+        source: input.source,
+        referenceId: input.referenceId ?? null,
+        note: input.note ?? null,
+        createdById: input.createdById ?? null,
+        allocations: allocations as unknown as Prisma.InputJsonValue,
+      },
+    });
+  }</pre></details>
+</article></section>
+<section><h2 id="p8">Phase 8: Leaderboards</h2><article class="exercise" id="p8-1">
+<h3>8.1 Week and month boundaries in IST</h3>
+<div class="task"><p>Write <code>periodStart(period, now)</code> returning the UTC instant of Monday 00:00 IST (weekly) or the 1st 00:00 IST (monthly). Run <code>pnpm --filter @repo/types test -- leaderboard</code>.</p></div>
+<details><summary>Hints</summary><ul><li>IST is UTC+5:30 all year: shift by 330 minutes, use UTC getters, shift back.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Shifting into &quot;IST wall-clock in UTC fields&quot; avoids depending on the server's time zone.</p><p class="muted">From <code>packages/types/src/leaderboard.ts</code></p><pre class="code">/**
+ * Start of the current period in IST (UTC+5:30, no DST), returned as a UTC
+ * instant. Weeks start on Monday.
+ */
+export function periodStart(period: LeaderboardPeriod, now: Date = new Date()): Date {
+  if (period === &quot;all_time&quot;) return new Date(0);
+  const IST_MS = 330 * 60_000;
+  const ist = new Date(now.getTime() + IST_MS); // wall-clock IST in UTC fields
+  const y = ist.getUTCFullYear();
+  const m = ist.getUTCMonth();
+  const d = ist.getUTCDate();
+  let start: number;
+  if (period === &quot;monthly&quot;) start = Date.UTC(y, m, 1);
+  else {
+    const dow = (ist.getUTCDay() + 6) % 7; // Monday = 0
+    start = Date.UTC(y, m, d - dow);
+  }
+  return new Date(start - IST_MS);
+}</pre></details>
+</article>
+<article class="exercise" id="p8-2">
+<h3>8.2 Rebuild a board in one statement</h3>
+<div class="task"><p>Write the SQL that rebuilds one exam's weekly board: delete its rows, then insert <code>user_id, score, rank</code> from attempts in the period, summing percentage scores of first attempts, ranking ties by accuracy.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>One transaction: <code>DELETE FROM leaderboard_entries WHERE …;</code> then <code>INSERT INTO leaderboard_entries (…) SELECT user_id, SUM(…) AS score, RANK() OVER (ORDER BY SUM(…) DESC, accuracy DESC) … GROUP BY user_id;</code>. Readers never see a half-built board. The real statements are in <code>apps/api/src/modules/leaderboards/leaderboard-compute.service.ts</code>.</p></details>
+</article></section>
+<section><h2 id="p10">Phase 10: Push and QR login</h2><article class="exercise" id="p10-1">
+<h3>10.1 Don't let push become SSRF</h3>
+<div class="task"><p>The API POSTs to whatever push endpoint a browser sends. Write <code>isAllowedPushEndpoint(endpoint, production)</code>: in production only https on port 443 to the real push services (FCM, Mozilla, Apple, Windows) and their subdomains; no credentials in the URL.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>Without the allow-list, an attacker could register <code>http://10.0.0.5/admin</code> as their endpoint and make the server call into the private network (server-side request forgery).</p><p class="muted">From <code>apps/api/src/modules/notifications/push-endpoint.ts</code></p><pre class="code">export function isAllowedPushEndpoint(endpoint: string, production: boolean): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.username || url.password) return false;
+  if (!production) return url.protocol === &quot;https:&quot; || url.protocol === &quot;http:&quot;;
+  if (url.protocol !== &quot;https:&quot; || (url.port &amp;&amp; url.port !== &quot;443&quot;)) return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_SERVICE_HOSTS.some((h) =&gt; host === h || host.endsWith(`.${h}`));
+}</pre></details>
+</article>
+<article class="exercise" id="p10-2">
+<h3>10.2 Single-use QR approval</h3>
+<div class="task"><p>Write <code>approve(id, userId)</code> for QR login so a code can be decided only once, even if two phones approve at the same moment.</p></div>
+<details><summary>Hints</summary><ul><li>Redis <code>SET key value NX</code> only succeeds if the key doesn't exist.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>The <code>NX</code> write is the atomic &quot;first decision wins&quot;. The desktop then gets a short-lived one-time code over the socket and swaps it (<code>GETDEL</code>) for its own session.</p><p class="muted">From <code>apps/api/src/modules/qr-login/qr-login.service.ts</code></p><pre class="code">  async approve(id: string, userId: string): Promise&lt;void&gt; {
+    const qr = await this.claim(id);
+    const code = randomToken();
+    const data: ApprovedQr = { id, userId };
+    await this.redis.set(key.exchange(code), JSON.stringify(data), &quot;EX&quot;, EXCHANGE_TTL_SEC);
+    this.notifier(qr.socketId, &quot;qr:approved&quot;, { id, code });
+  }</pre></details>
+</article></section>
+<section><h2 id="p11">Phase 11: Production</h2><article class="exercise" id="p11-1">
+<h3>11.1 Write the API Dockerfile</h3>
+<div class="task"><p>Write a multi-stage Dockerfile for the API: prune the monorepo to the API's packages, install with the lockfile, build, produce production-only <code>node_modules</code> with <code>pnpm deploy --prod</code>, and run as the <code>node</code> user with only <code>/app/storage</code> writable. Compare with <code>apps/api/Dockerfile</code>.</p></div>
+<details><summary>Hints</summary><ul><li><code>turbo prune @repo/api --docker</code> splits <code>out/json</code> (for the install layer cache) and <code>out/full</code>.</li></ul></details>
+<details class="solution"><summary>Solution</summary><p>Stages: base (Node + pnpm) → pruner → builder (install from <code>out/json</code>, copy <code>out/full</code>, <code>turbo run build</code>, <code>pnpm deploy --prod /out</code>) → runner (copy <code>/out/node_modules</code>, <code>dist</code>, create storage dir, <code>USER node</code>, healthcheck). A separate <code>migrate</code> target runs <code>prisma migrate deploy &amp;&amp; node dist/cli.js seed</code> before the API starts.</p></details>
+</article>
+<article class="exercise" id="p11-2">
+<h3>11.2 Prove your backups</h3>
+<div class="task"><p>Run <code>./scripts/prod.sh backup</code>, then <code>verify-backup</code>, against a local production stack (see <code>docs/DEPLOYMENT.md</code>). Then delete a row, restore, and confirm it is back.</p></div>
+
+<details class="solution"><summary>Solution</summary><p>A backup you've never restored is a hope, not a backup. <code>restore.sh --verify</code> restores into a scratch database and checks it; the nightly job does this automatically.</p></details>
+</article></section></main><script src="app.js"></script></body></html>

@@ -1,0 +1,358 @@
+:root {
+  --bg: #fbfbfa;
+  --panel: #ffffff;
+  --text: #1d1f23;
+  --muted: #6b7078;
+  --line: #e4e4e1;
+  --accent: #2f5fd0;
+  --code-bg: #f3f3f1;
+  --add: #e6f4ea;
+  --add-text: #1e6b34;
+  --del: #fdecec;
+  --del-text: #9b2525;
+  --hunk: #eef2fb;
+  --why: #f4f7fe;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181b;
+    --panel: #1d2024;
+    --text: #e6e6e3;
+    --muted: #9aa0a8;
+    --line: #2e3238;
+    --accent: #8fb0ff;
+    --code-bg: #24282d;
+    --add: #17301f;
+    --add-text: #8fd6a2;
+    --del: #3a1d1f;
+    --del-text: #f0a3a3;
+    --hunk: #1f2738;
+    --why: #1c2333;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-top: 1rem;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    16px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+}
+nav.side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  padding: 1.25rem 1rem;
+  font-size: 0.92rem;
+}
+nav.side a {
+  display: block;
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+nav.side a:hover {
+  background: var(--code-bg);
+}
+nav.side a.on {
+  background: var(--why);
+  color: var(--accent);
+  font-weight: 600;
+}
+nav.side .brand {
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin-bottom: 0.75rem;
+}
+nav.side .group {
+  margin: 1rem 0 0.3rem 0.5rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+main {
+  padding: 2rem 2.5rem 6rem;
+  max-width: 1100px;
+}
+h1 {
+  font-size: 2rem;
+  line-height: 1.25;
+  margin: 0 0 0.5rem;
+}
+h2 {
+  margin-top: 2.5rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.3rem;
+}
+h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.2rem;
+}
+a {
+  color: var(--accent);
+}
+code {
+  font:
+    0.86em/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  background: var(--code-bg);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+pre {
+  margin: 0.5rem 0 1rem;
+}
+pre.code,
+pre.cmd {
+  background: var(--code-bg);
+  padding: 0.9rem 1rem;
+  border-radius: 8px;
+  overflow-x: auto;
+  font:
+    0.84rem/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+pre.code code,
+pre.cmd code {
+  background: none;
+  padding: 0;
+}
+.muted,
+.meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.why,
+.concepts,
+.callout {
+  background: var(--why);
+  border-radius: 10px;
+  padding: 0.75rem 1.1rem;
+  margin: 0.75rem 0;
+}
+.callout.warn {
+  background: var(--del);
+}
+.concepts ul {
+  margin: 0.3rem 0 0;
+}
+blockquote {
+  margin: 0.5rem 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+section.commit {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1.25rem 1.4rem;
+  margin: 1.5rem 0;
+}
+section.commit .num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--panel);
+  font-size: 0.85rem;
+  margin-right: 0.35rem;
+}
+details.file {
+  border-top: 1px solid var(--line);
+}
+details.file > summary {
+  cursor: pointer;
+  padding: 0.45rem 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+details.file > summary::-webkit-details-marker {
+  display: none;
+}
+details.file > summary::before {
+  content: "▸";
+  color: var(--muted);
+  width: 0.8rem;
+}
+details.file[open] > summary::before {
+  content: "▾";
+}
+.stat {
+  margin-left: auto;
+  font:
+    0.8rem ui-monospace,
+    Menlo,
+    monospace;
+}
+.plus {
+  color: var(--add-text);
+}
+.minus {
+  color: var(--del-text);
+}
+.badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+}
+.badge.added {
+  background: var(--add);
+  color: var(--add-text);
+}
+.badge.modified {
+  background: var(--hunk);
+  color: var(--accent);
+}
+.badge.deleted {
+  background: var(--del);
+  color: var(--del-text);
+}
+.badge.renamed {
+  background: var(--code-bg);
+  color: var(--muted);
+}
+.explain {
+  padding: 0 0 0.5rem 1.2rem;
+  font-size: 0.95rem;
+}
+.explain p {
+  margin: 0.25rem 0;
+}
+.explain .manual {
+  font-weight: 500;
+}
+.fact {
+  font-size: 0.88rem;
+  margin: 0.15rem 0;
+}
+.fact code {
+  margin-right: 0.15rem;
+  display: inline-block;
+  margin-bottom: 0.15rem;
+}
+pre.diff {
+  margin: 0 0 1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-x: auto;
+  font:
+    0.8rem/1.45 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  max-height: 70vh;
+}
+pre.diff span {
+  display: block;
+  padding: 0 0.75rem;
+  white-space: pre;
+}
+pre.diff .a {
+  background: var(--add);
+  color: var(--add-text);
+}
+pre.diff .d {
+  background: var(--del);
+  color: var(--del-text);
+}
+pre.diff .h {
+  background: var(--hunk);
+  color: var(--muted);
+}
+.expand button,
+button.small {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+ol.toc li {
+  margin: 0.15rem 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.75rem 0 1.25rem;
+  font-size: 0.93rem;
+}
+th,
+td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+details.progress,
+details.solution,
+article.exercise details {
+  margin: 0.75rem 0;
+}
+details.progress > summary,
+article.exercise summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+article.exercise {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1.1rem 1.3rem;
+  margin: 1.25rem 0;
+}
+details.solution {
+  border-top: 1px dashed var(--line);
+  padding-top: 0.5rem;
+}
+@media (max-width: 860px) {
+  body {
+    display: block;
+  }
+  nav.side {
+    position: static;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  main {
+    padding: 1.25rem;
+  }
+}
