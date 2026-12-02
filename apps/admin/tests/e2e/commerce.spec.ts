@@ -27,7 +27,7 @@ test("admin creates a plan, grants a student access and revokes it", async ({ pa
   const studentEmail = `${unique("pw-grant")}@example.test`;
   const res = await fetch(`${API}/auth/register`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-dev-skip-throttle": "1" },
     body: JSON.stringify({
       email: studentEmail,
       password: "student pass 123",

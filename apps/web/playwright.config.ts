@@ -16,6 +16,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.E2E_WEB_URL ?? "http://localhost:3000",
     channel: "chrome",
+    // Skips API rate limits on the dev server (ignored outside NODE_ENV=development).
+    extraHTTPHeaders: { "x-dev-skip-throttle": "1" },
     headless: true,
     trace: "retain-on-failure",
   },
