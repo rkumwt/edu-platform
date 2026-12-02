@@ -20,7 +20,15 @@ export class SeedService {
     if (only && selected.length === 0) throw new Error(`Unknown seeder: ${only}`);
     if (selected.length === 0) this.logger.log("No seeders registered yet.");
 
+    // Demo questions/tests/plans must never appear on the live site by accident.
+    const skipDemo = process.env.NODE_ENV === "production" && process.env.SEED_DEMO !== "true";
+
     for (const seeder of selected) {
+      if (seeder.demo && skipDemo) {
+        report.skipped.push(seeder.name);
+        this.logger.log(`- ${seeder.name}: skipped (demo data; set SEED_DEMO=true to include)`);
+        continue;
+      }
       const previous = await this.prisma.seedRun.findUnique({ where: { name: seeder.name } });
       if (seeder.once && previous) {
         report.skipped.push(seeder.name);

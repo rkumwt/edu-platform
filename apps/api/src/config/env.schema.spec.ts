@@ -118,4 +118,33 @@ describe("validateEnv", () => {
       expect(msg).toMatch(/JWT_ACCESS_SECRET/);
     }
   });
+
+  describe("production", () => {
+    const prod = {
+      ...base,
+      NODE_ENV: "production",
+      PAYMENT_GATEWAY: "razorpay",
+      RAZORPAY_KEY_ID: "rzp_live_x",
+      RAZORPAY_KEY_SECRET: "secret",
+      RAZORPAY_WEBHOOK_SECRET: "whsec",
+      WEB_URL: "https://example.in",
+      ADMIN_URL: "https://admin.example.in",
+      STORAGE_PUBLIC_BASE_URL: "https://api.example.in/api/v1",
+      CORS_ORIGINS: "https://example.in,https://admin.example.in",
+      COOKIE_DOMAIN: ".example.in",
+    };
+
+    it("accepts a complete https configuration", () => {
+      expect(validateEnv(prod).COOKIE_DOMAIN).toBe(".example.in");
+    });
+
+    it("rejects localhost/http origins and missing cookie domain", () => {
+      expect(() => validateEnv({ ...prod, CORS_ORIGINS: "http://localhost:3000" })).toThrow(
+        /CORS_ORIGINS/,
+      );
+      expect(() => validateEnv({ ...prod, WEB_URL: "http://example.in" })).toThrow(/WEB_URL/);
+      expect(() => validateEnv({ ...prod, COOKIE_DOMAIN: undefined })).toThrow(/COOKIE_DOMAIN/);
+      expect(() => validateEnv({ ...prod, COOKIE_SECURE: "false" })).toThrow(/COOKIE_SECURE/);
+    });
+  });
 });

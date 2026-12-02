@@ -179,6 +179,33 @@ export const envSchema = z
         message: "VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must be set together",
       });
     }
+    // Production: real HTTPS origins only, and cookies shared across subdomains.
+    if (env.NODE_ENV === "production") {
+      const httpsOnly = (key: keyof typeof env, value: string) => {
+        if (!value.startsWith("https://") || /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(value))
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: "must be an https:// URL in production",
+          });
+      };
+      httpsOnly("WEB_URL", env.WEB_URL);
+      httpsOnly("ADMIN_URL", env.ADMIN_URL);
+      httpsOnly("STORAGE_PUBLIC_BASE_URL", env.STORAGE_PUBLIC_BASE_URL);
+      for (const origin of env.CORS_ORIGINS) httpsOnly("CORS_ORIGINS", origin);
+      if (!env.COOKIE_DOMAIN)
+        ctx.addIssue({
+          code: "custom",
+          path: ["COOKIE_DOMAIN"],
+          message: 'required in production, e.g. ".yourdomain.com"',
+        });
+      if (env.COOKIE_SECURE === "false")
+        ctx.addIssue({
+          code: "custom",
+          path: ["COOKIE_SECURE"],
+          message: "cookies must be Secure in production",
+        });
+    }
     if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASS)) {
       ctx.addIssue({
         code: "custom",

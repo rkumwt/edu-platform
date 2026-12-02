@@ -154,16 +154,13 @@ const QUESTIONS: Q[] = [
 /**
  * Sample syllabus, questions, two tests (one free, one premium) and notes
  * for the RPSC Programmer exam, so the student and admin UIs have something
- * to show in development. Runs once; never in production.
+ * to show in development. Runs once; skipped in production unless SEED_DEMO=true.
  */
 export const demoContentSeeder: Seeder = {
   name: "demo-content",
+  demo: true,
   once: true,
   async run({ prisma, log }) {
-    if (process.env.NODE_ENV === "production") {
-      log("skipped in production");
-      return;
-    }
     const exam = await prisma.exam.findUnique({ where: { slug: "rpsc-programmer" } });
     if (!exam) throw new Error("Run the exams seeder first");
     const live = { status: "published" as const, publishedAt: new Date() };

@@ -127,7 +127,7 @@ Razorpay test mode:
 
 1. Razorpay Dashboard (Test mode) → Account & Settings → API Keys → generate a key pair.
 2. Set `PAYMENT_GATEWAY=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` in `apps/api/.env`.
-3. Webhooks → Add: URL `https://<public-host>/api/v1/payments/webhooks/razorpay`, a secret (put it in `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`. Razorpay can't reach `localhost`; use a tunnel (set up in Phase 11) to test webhooks locally.
+3. Webhooks → Add: URL `https://<public-host>/api/v1/payments/webhooks/razorpay`, a secret (put it in `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`. Razorpay can't reach `localhost`; use a tunnel such as `cloudflared tunnel --url http://localhost:4000` to test webhooks locally.
 4. Use Razorpay's test cards / UPI ids on the checkout popup.
 
 How an order completes: after checkout the browser sends the payment id and signature to `POST /orders/:id/verify`; the API checks the signature **and** fetches the payment from Razorpay before granting access. The webhook does the same independently, so access is granted even if the browser closes. Both paths are idempotent (row lock on the order + one row per webhook event id), so duplicates are harmless. Prices always come from the database, never from the browser.
@@ -165,6 +165,22 @@ The student site is an installable PWA (Serwist): manifest, icons, offline page 
 4. Start sign-in by navigating the browser (not fetch) to `http://localhost:4000/api/v1/auth/google?redirect=/en/dashboard&ref=CODE`.
 
 Without these, the Google routes return 503 and everything else works.
+
+## Production (Docker + Cloudflare Tunnel)
+
+The whole stack runs in Docker on one machine and is exposed only through a Cloudflare Tunnel. Step-by-step guide for the Mac mini: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
+
+```bash
+cp .env.production.example .env.production   # fill in DOMAIN, TUNNEL_ID, secrets, SMTP, Razorpay
+./scripts/prod.sh tunnel-config              # deploy/cloudflared/config.yml
+./scripts/prod.sh up -d --build              # migrate runs before the API starts
+./scripts/prod.sh invite-admin you@example.com
+./scripts/prod.sh backup | verify-backup | restore
+```
+
+- Images: `apps/api/Dockerfile` (targets `runner` and `migrate`), `apps/web/Dockerfile`, `apps/admin/Dockerfile` (Next.js standalone). Build context is the repo root; `turbo prune` keeps each image to the packages it needs.
+- `docker-compose.prod.yml`: postgres, redis, migrate (one-shot), api, web, admin, cloudflared, backup (nightly dump + uploads archive with an automatic test restore). No host ports.
+- In production the API refuses non-https origins, a missing `COOKIE_DOMAIN`, insecure cookies and the mock payment gateway; demo seeders are skipped unless `SEED_DEMO=true`.
 
 ## Adding a shadcn/ui component
 

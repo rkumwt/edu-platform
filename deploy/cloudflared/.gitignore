@@ -1,0 +1,4 @@
+# Generated per machine; the tunnel credentials JSON is a secret.
+config.yml
+*.json
+cert.pem

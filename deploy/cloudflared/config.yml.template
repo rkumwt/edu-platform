@@ -1,0 +1,17 @@
+# Cloudflare Tunnel ingress for the three hostnames.
+# `./scripts/prod.sh tunnel-config` writes config.yml from this template using
+# TUNNEL_ID and DOMAIN from .env.production. The tunnel's credentials file
+# (<TUNNEL_ID>.json, from `cloudflared tunnel create`) must sit next to it.
+tunnel: __TUNNEL_ID__
+credentials-file: /etc/cloudflared/__TUNNEL_ID__.json
+no-autoupdate: true
+
+ingress:
+  - hostname: __DOMAIN__
+    service: http://web:3000
+  - hostname: admin.__DOMAIN__
+    service: http://admin:3001
+  - hostname: api.__DOMAIN__
+    service: http://api:4000
+  # Unknown hostnames get a 404.
+  - service: http_status:404

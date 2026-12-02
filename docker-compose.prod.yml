@@ -1,0 +1,200 @@
+# Production stack for one machine (the Mac mini). Everything runs in Docker
+# and nothing listens on a host port: traffic arrives only through Cloudflare Tunnel.
+#   yourdomain.com        -> web:3000
+#   admin.yourdomain.com  -> admin:3001
+#   api.yourdomain.com    -> api:4000
+#
+# Use the wrapper (it adds --env-file .env.production and this file):
+#   ./scripts/prod.sh up -d --build
+# Setup, updates, backups and restores: docs/DEPLOYMENT.md
+name: edu-prod
+
+x-logging: &logging # Rotated container logs: at most 5 x 10 MB per service.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-api-env: &api-env
+  env_file: ${PROD_ENV_FILE:-.env.production}
+  environment:
+    NODE_ENV: production
+    API_PORT: "4000"
+    DATABASE_URL: postgresql://${POSTGRES_USER:-edu}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}?schema=public
+    REDIS_URL: redis://redis:6379
+    WEB_URL: https://${DOMAIN:?set DOMAIN}
+    ADMIN_URL: https://admin.${DOMAIN}
+    CORS_ORIGINS: https://${DOMAIN},https://admin.${DOMAIN}
+    COOKIE_DOMAIN: .${DOMAIN}
+    STORAGE_PUBLIC_BASE_URL: https://api.${DOMAIN}/api/v1
+    STORAGE_LOCAL_DIR: /app/storage
+    # cloudflared and web reach the API over the private Docker network;
+    # their X-Forwarded-For header carries the real visitor IP.
+    TRUST_PROXY: uniquelocal
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-edu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-edu}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # AOF so queued jobs (mail, push, imports) survive a restart; never evict queue keys.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  # Runs on every `up`: applies pending migrations, then the idempotent seeders.
+  # The API only starts once this has exited successfully.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    image: edu-migrate:latest
+    <<: *api-env
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *logging
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runner
+    image: edu-api:latest
+    <<: *api-env
+    restart: unless-stopped
+    init: true
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *logging
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN}/api/v1
+        NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
+        NEXT_PUBLIC_BUSINESS_NAME: ${NEXT_PUBLIC_BUSINESS_NAME:-RPSC Exam Prep}
+        NEXT_PUBLIC_LEGAL_NAME: ${NEXT_PUBLIC_LEGAL_NAME:-RPSC Exam Prep}
+        NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
+        NEXT_PUBLIC_SUPPORT_PHONE: ${NEXT_PUBLIC_SUPPORT_PHONE:-}
+        NEXT_PUBLIC_BUSINESS_ADDRESS: ${NEXT_PUBLIC_BUSINESS_ADDRESS:-}
+        NEXT_PUBLIC_REFUND_DAYS: ${NEXT_PUBLIC_REFUND_DAYS:-7}
+    image: edu-web:latest
+    restart: unless-stopped
+    init: true
+    environment:
+      # Server-side rendering talks to the API inside Docker, not via Cloudflare.
+      API_INTERNAL_URL: http://api:4000/api/v1
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN}/api/v1
+        NEXT_PUBLIC_WEB_URL: https://${DOMAIN}
+    image: edu-admin:latest
+    restart: unless-stopped
+    init: true
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+  cloudflared:
+    # Pin a tag from https://hub.docker.com/r/cloudflare/cloudflared/tags if you prefer.
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--config", "/etc/cloudflared/config.yml", "run"]
+    volumes:
+      - ./deploy/cloudflared:/etc/cloudflared:ro
+    depends_on:
+      web:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    logging: *logging
+
+  # Nightly pg_dump + uploads archive into ./backups, with retention and an
+  # automatic test restore of each dump into a scratch database.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/scripts/scheduler.sh"]
+    environment: &backup-env
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-edu}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-edu}
+      BACKUP_TIME_UTC: ${BACKUP_TIME_UTC:-21:00}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_VERIFY: ${BACKUP_VERIFY:-true}
+    volumes:
+      - ./deploy/backup:/scripts:ro
+      - ./backups:/backups
+      - storage:/storage:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  # One-off restore tool, never started by `up`: ./scripts/prod.sh restore ...
+  restore:
+    image: postgres:17-alpine
+    profiles: ["tools"]
+    entrypoint: ["/bin/sh", "/scripts/restore.sh"]
+    environment: *backup-env
+    volumes:
+      - ./deploy/backup:/scripts:ro
+      - ./backups:/backups
+      - storage:/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  postgres-data:
+  redis-data:
+  storage:
