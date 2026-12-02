@@ -36,8 +36,14 @@ describe("admin navigation", () => {
     expect(l).not.toContain("Referral & points settings");
     expect(l).not.toContain("Leaderboards");
     expect(l).not.toContain("Reserved usernames");
+    expect(l).not.toContain("Notifications");
     expect(l).not.toContain("Question bank");
     expect(l).not.toContain("Admins");
+  });
+
+  it("Admin can send notifications; Support can't", () => {
+    expect(labels(SYSTEM_ROLES.Admin.permissions)).toContain("Notifications");
+    expect(labels(SYSTEM_ROLES.Support.permissions)).not.toContain("Notifications");
   });
 
   it("Super Admin sees everything", () => {
@@ -48,6 +54,7 @@ describe("admin navigation", () => {
         "Users",
         "Reserved usernames",
         "Leaderboards",
+        "Notifications",
         "Activity log",
         "Question bank",
       ]),
