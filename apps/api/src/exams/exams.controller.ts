@@ -16,7 +16,7 @@ export class ExamsController {
     return this.prisma.exam.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: "asc" },
-      select: { id: true, slug: true, name: true, nameHi: true },
+      select: { id: true, slug: true, name: true, nameHi: true, summary: true, summaryHi: true },
     });
   }
 }

@@ -9,6 +9,14 @@ model Exam {
   isActive  Boolean @default(true) @map("is_active")
   sortOrder Int     @default(0) @map("sort_order")
 
+  /// Marketing copy for /exams/[slug]; edited in admin (Content → Exams).
+  summary   String? @db.Text
+  summaryHi String? @map("summary_hi") @db.Text
+  /// [{ label, labelHi, value, valueHi }]: exam pattern rows.
+  pattern   Json    @default("[]")
+  /// [{ q, qHi, a, aHi }]
+  faqs      Json    @default("[]")
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

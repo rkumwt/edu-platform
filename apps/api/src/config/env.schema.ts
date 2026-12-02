@@ -61,6 +61,8 @@ export const envSchema = z
     RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
     /** Business name shown in Razorpay Checkout and on receipts. */
     BUSINESS_NAME: z.string().default("RPSC Exam Prep"),
+    /** Inbox for contact form messages. */
+    CONTACT_EMAIL: z.string().email().default("support@localhost"),
 
     // Auth
     JWT_ACCESS_SECRET: z.string().min(32, { message: "must be at least 32 characters" }),

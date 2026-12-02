@@ -16,6 +16,7 @@ import { ContentModule } from "./content/content.module.js";
 import { CoreModule } from "./core.module.js";
 import { ExamsModule } from "./exams/exams.module.js";
 import { HealthModule } from "./health/health.module.js";
+import { ContactModule } from "./contact/contact.module.js";
 import { LeaderboardsModule } from "./leaderboards/leaderboards.module.js";
 import { PaymentsModule } from "./payments/payments.module.js";
 import { SubscriptionsModule } from "./subscriptions/subscriptions.module.js";
@@ -61,6 +62,7 @@ export const DEV_SKIP_THROTTLE_HEADER = "x-dev-skip-throttle";
     ContentModule,
     PaymentsModule,
     LeaderboardsModule,
+    ContactModule,
     HealthModule,
   ],
   providers: [
