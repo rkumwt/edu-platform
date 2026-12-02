@@ -30,6 +30,11 @@ export class MailTransport implements OnModuleDestroy {
       html: message.html,
       text: message.text ?? htmlToText(message.html),
       replyTo: message.replyTo,
+      attachments: message.attachments?.map((a) => ({
+        filename: a.filename,
+        content: Buffer.from(a.contentBase64, "base64"),
+        contentType: a.contentType,
+      })),
     });
     this.logger.log(`Sent "${message.subject}" (${info.messageId})`);
     return info.messageId;

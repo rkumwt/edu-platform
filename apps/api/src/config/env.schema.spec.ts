@@ -86,6 +86,20 @@ describe("validateEnv", () => {
     expect(cookieSecure({ NODE_ENV: "development", COOKIE_SECURE: "true" })).toBe(true);
   });
 
+  it("requires Razorpay keys for razorpay and forbids the mock gateway in production", () => {
+    expect(() => validateEnv({ ...base, PAYMENT_GATEWAY: "razorpay" })).toThrow(/RAZORPAY_KEY_ID/);
+    expect(
+      validateEnv({
+        ...base,
+        PAYMENT_GATEWAY: "razorpay",
+        RAZORPAY_KEY_ID: "rzp_test_x",
+        RAZORPAY_KEY_SECRET: "s",
+        RAZORPAY_WEBHOOK_SECRET: "w",
+      }).PAYMENT_GATEWAY,
+    ).toBe("razorpay");
+    expect(() => validateEnv({ ...base, NODE_ENV: "production" })).toThrow(/mock gateway/);
+  });
+
   it("strips a trailing slash from WEB_URL", () => {
     expect(validateEnv({ ...base, WEB_URL: "https://example.com/" }).WEB_URL).toBe(
       "https://example.com",
