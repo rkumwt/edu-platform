@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import { Providers } from "@/components/providers";
 import "./globals.css";
 
+const inter = Inter({ subsets: ["latin"], variable: "--font-latin", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "Admin · RPSC Exam Prep",
+  title: { default: "Admin · RPSC Exam Prep", template: "%s · Admin" },
   robots: { index: false, follow: false, nocache: true },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+    <html lang="en" className={inter.variable}>
+      <body className="min-h-screen font-sans antialiased">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
