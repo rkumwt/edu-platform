@@ -54,6 +54,14 @@ export const envSchema = z
     /** Shown as the account name in authenticator apps. */
     TOTP_ISSUER: z.string().default("RPSC Exam Prep Admin"),
 
+    // Payments: "mock" (dev/tests only) or "razorpay".
+    PAYMENT_GATEWAY: z.enum(["mock", "razorpay"]).default("mock"),
+    RAZORPAY_KEY_ID: z.string().optional(),
+    RAZORPAY_KEY_SECRET: z.string().optional(),
+    RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+    /** Business name shown in Razorpay Checkout and on receipts. */
+    BUSINESS_NAME: z.string().default("RPSC Exam Prep"),
+
     // Auth
     JWT_ACCESS_SECRET: z.string().min(32, { message: "must be at least 32 characters" }),
     JWT_ACCESS_TTL_SEC: z.coerce.number().int().positive().default(900),
@@ -120,6 +128,28 @@ export const envSchema = z
         code: "custom",
         path: ["S3_SECRET_ACCESS_KEY"],
         message: "S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be set together",
+      });
+    }
+    if (env.PAYMENT_GATEWAY === "razorpay") {
+      for (const key of [
+        "RAZORPAY_KEY_ID",
+        "RAZORPAY_KEY_SECRET",
+        "RAZORPAY_WEBHOOK_SECRET",
+      ] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: "required when PAYMENT_GATEWAY=razorpay",
+          });
+      }
+    }
+    // The mock gateway marks orders paid without real money: never in production.
+    if (env.PAYMENT_GATEWAY === "mock" && env.NODE_ENV === "production") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PAYMENT_GATEWAY"],
+        message: "the mock gateway can't be used in production",
       });
     }
     const google = [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_CALLBACK_URL];

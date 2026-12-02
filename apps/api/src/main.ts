@@ -7,7 +7,8 @@ import { AppConfigService } from "./config/app-config.service.js";
 
 async function bootstrap() {
   // bufferLogs: hold startup logs until pino is ready, so every line has the same format.
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  // rawBody: payment webhooks verify signatures over the exact request bytes.
+  const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
   app.useLogger(app.get(Logger));
   configureApp(app);
 

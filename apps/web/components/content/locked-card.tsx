@@ -20,13 +20,17 @@ export async function LockedCard({ needsLogin, next }: { needsLogin: boolean; ne
         <CardTitle>{needsLogin ? t("Exam.loginToOpen") : t("Exam.premiumTitle")}</CardTitle>
         {!needsLogin ? <CardDescription>{t("Exam.premiumBody")}</CardDescription> : null}
       </CardHeader>
-      {needsLogin ? (
-        <CardContent>
+      <CardContent>
+        {needsLogin ? (
           <Button asChild>
             <Link href={{ pathname: "/login", query: { next } }}>{t("Nav.login")}</Link>
           </Button>
-        </CardContent>
-      ) : null}
+        ) : (
+          <Button asChild>
+            <Link href="/pricing">{t("Exam.seePlans")}</Link>
+          </Button>
+        )}
+      </CardContent>
     </Card>
   );
 }

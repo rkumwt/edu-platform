@@ -12,6 +12,10 @@ import {
   ShieldCheck,
   Users,
   UserCog,
+  BadgeCheck,
+  Receipt,
+  Tag,
+  Undo2,
 } from "lucide-react";
 
 export interface NavItem {
@@ -48,6 +52,20 @@ export const NAV: NavSection[] = [
       { href: "/content/tests", label: "Tests", icon: ClipboardList, requires: ["content.manage"] },
       { href: "/content/notes", label: "Notes", icon: NotebookPen, requires: ["content.manage"] },
       { href: "/content/files", label: "PDFs", icon: FileText, requires: ["content.manage"] },
+    ],
+  },
+  {
+    title: "Commerce",
+    items: [
+      { href: "/plans", label: "Plans", icon: Tag, requires: ["plans.manage"] },
+      { href: "/orders", label: "Orders", icon: Receipt, requires: ["orders.read"] },
+      {
+        href: "/subscriptions",
+        label: "Subscriptions",
+        icon: BadgeCheck,
+        requires: ["orders.read"],
+      },
+      { href: "/refunds", label: "Refunds", icon: Undo2, requires: ["orders.read"] },
     ],
   },
   {

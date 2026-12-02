@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
+import { RevenueCard } from "@/components/commerce/revenue-card";
 import { PageHeader } from "@/components/panel/shell";
 import { useAdminMe } from "@/hooks/use-admin";
 
@@ -21,6 +22,9 @@ export default function AdminHome() {
         title={`Welcome, ${me.fullName.split(" ")[0]}`}
         description="Stats and content tools arrive in later phases."
       />
+      <div className="mb-6">
+        <RevenueCard />
+      </div>
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle>Your access</CardTitle>

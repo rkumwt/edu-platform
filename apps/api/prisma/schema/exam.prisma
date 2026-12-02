@@ -12,13 +12,15 @@ model Exam {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  targetedBy  UserTargetExam[]
-  adminScopes AdminExamScope[]
-  subjects    Subject[]
-  notes       Note[]
-  files       ContentFile[]
-  questions   Question[]
-  tests       Test[]
+  targetedBy    UserTargetExam[]
+  adminScopes   AdminExamScope[]
+  subjects      Subject[]
+  notes         Note[]
+  files         ContentFile[]
+  questions     Question[]
+  tests         Test[]
+  plans         Plan[]
+  subscriptions Subscription[]
 
   @@map("exams")
 }

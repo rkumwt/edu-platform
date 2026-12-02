@@ -16,6 +16,9 @@ export async function SiteHeader() {
         <nav className="flex items-center gap-1">
           <LanguageSwitcher />
           <Button variant="ghost" size="sm" asChild>
+            <Link href="/pricing">{t("Nav.pricing")}</Link>
+          </Button>
+          <Button variant="ghost" size="sm" asChild>
             <Link href="/login">{t("Nav.login")}</Link>
           </Button>
           <Button size="sm" asChild>

@@ -1,14 +1,29 @@
 import { ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service.js";
 
 /**
- * Who may open paid content. PHASE 5 STUB: nobody has a subscription yet,
- * so only free content opens. Phase 6 replaces `hasActiveSubscription` with
- * a real check against the subscriptions table; callers don't change.
+ * Who may open paid content: anyone with an active subscription covering
+ * the item's exam (a plan for that exam, or an all-exams plan). Free items
+ * are open to everyone. Subscriptions are created by PaymentsService (paid
+ * orders) or by admins (manual grants).
  */
 @Injectable()
 export class SubscriptionService {
-  async hasActiveSubscription(_userId: string, _examId: string): Promise<boolean> {
-    return false;
+  constructor(private readonly prisma: PrismaService) {}
+
+  async hasActiveSubscription(userId: string, examId: string): Promise<boolean> {
+    const now = new Date();
+    const sub = await this.prisma.subscription.findFirst({
+      where: {
+        userId,
+        status: "active",
+        startsAt: { lte: now },
+        endsAt: { gt: now },
+        OR: [{ examId }, { examId: null }],
+      },
+      select: { id: true },
+    });
+    return !!sub;
   }
 
   async canAccess(

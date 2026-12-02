@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
+import { EventEmitterModule } from "@nestjs/event-emitter";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { type Request } from "express";
 import { AdminModule } from "./admin/admin.module.js";
@@ -15,6 +16,7 @@ import { ContentModule } from "./content/content.module.js";
 import { CoreModule } from "./core.module.js";
 import { ExamsModule } from "./exams/exams.module.js";
 import { HealthModule } from "./health/health.module.js";
+import { PaymentsModule } from "./payments/payments.module.js";
 import { SubscriptionsModule } from "./subscriptions/subscriptions.module.js";
 import { UsersModule } from "./users/users.module.js";
 
@@ -25,6 +27,8 @@ export const E2E_THROTTLE_HEADER = "x-e2e-throttle";
   imports: [
     CoreModule,
     LoggerModule,
+    // In-process domain events (order.paid → receipt email, Phase 7 referral rewards).
+    EventEmitterModule.forRoot(),
     ThrottlerModule.forRootAsync({
       inject: [AppConfigService],
       useFactory: (config: AppConfigService) => ({
@@ -45,6 +49,7 @@ export const E2E_THROTTLE_HEADER = "x-e2e-throttle";
     AdminModule,
     SubscriptionsModule,
     ContentModule,
+    PaymentsModule,
     HealthModule,
   ],
   providers: [

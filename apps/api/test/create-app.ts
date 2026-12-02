@@ -10,7 +10,7 @@ export async function createTestApp(
 ): Promise<INestApplication> {
   const builder = Test.createTestingModule({ imports: [AppModule], controllers: extraControllers });
   const moduleRef = await customize(builder).compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication({ rawBody: true });
   configureApp(app);
   await app.init();
   return app;

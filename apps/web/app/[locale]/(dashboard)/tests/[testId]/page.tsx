@@ -13,13 +13,14 @@ import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import type { AttemptDto } from "@repo/types";
 import { FormAlert } from "@/components/auth/form-alert";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/api/client";
 import type { TestListItem } from "@/lib/content";
 import { useErrorMessage } from "@/lib/use-error-message";
 
 export default function TestIntroPage() {
   const t = useTranslations("Tests");
+  const tExam = useTranslations("Exam");
   const { testId } = useParams<{ testId: string }>();
   const router = useRouter();
   const toMessage = useErrorMessage();
@@ -66,6 +67,11 @@ export default function TestIntroPage() {
                 : null
           }
         />
+        {x.locked ? (
+          <Button variant="outline" className="justify-self-start" asChild>
+            <Link href="/pricing">{tExam("seePlans")}</Link>
+          </Button>
+        ) : null}
         <Button
           size="lg"
           className="justify-self-start"
