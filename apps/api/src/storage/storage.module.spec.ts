@@ -4,6 +4,7 @@ import { createStorageAdapter } from "./storage.module.js";
 const db = {
   DATABASE_URL: "postgresql://u:p@localhost:5432/db",
   JWT_ACCESS_SECRET: "j".repeat(32),
+  TWO_FACTOR_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
 };
 
 describe("createStorageAdapter", () => {

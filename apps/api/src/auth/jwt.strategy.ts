@@ -36,7 +36,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
   /** Returning null → 401. The session check makes logout/deactivation instant. */
   async validate(payload: AccessTokenPayload): Promise<AuthUser | null> {
     if (payload.typ !== "access" || !payload.sub || !payload.sid) return null;
-    const user = await this.sessions.validateAccess(payload);
+    const user = await this.sessions.validateAccess(payload, "user");
     if (!user) return null;
     return { id: user.id, sessionId: payload.sid, userType: user.userType };
   }

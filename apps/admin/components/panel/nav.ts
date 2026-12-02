@@ -1,0 +1,81 @@
+import type { PermissionKey } from "@repo/types";
+import {
+  BookOpen,
+  ClipboardList,
+  FileQuestion,
+  History,
+  LayoutDashboard,
+  type LucideIcon,
+  Shield,
+  ShieldCheck,
+  Users,
+  UserCog,
+} from "lucide-react";
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Shown only if the admin holds all of these. */
+  requires?: PermissionKey[];
+  soon?: boolean;
+}
+
+export interface NavSection {
+  title?: string;
+  items: NavItem[];
+}
+
+export const NAV: NavSection[] = [
+  { items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard }] },
+  {
+    title: "Content",
+    items: [
+      {
+        href: "/content/subjects",
+        label: "Subjects & topics",
+        icon: BookOpen,
+        requires: ["content.manage"],
+        soon: true,
+      },
+      {
+        href: "/content/questions",
+        label: "Question bank",
+        icon: FileQuestion,
+        requires: ["content.manage"],
+        soon: true,
+      },
+      {
+        href: "/content/tests",
+        label: "Tests",
+        icon: ClipboardList,
+        requires: ["content.manage"],
+        soon: true,
+      },
+    ],
+  },
+  {
+    title: "Students",
+    items: [{ href: "/users", label: "Users", icon: Users, requires: ["users.read"] }],
+  },
+  {
+    title: "Administration",
+    items: [
+      { href: "/admins", label: "Admins", icon: UserCog, requires: ["admins.manage"] },
+      { href: "/roles", label: "Roles", icon: Shield, requires: ["admins.manage"] },
+      { href: "/activity-log", label: "Activity log", icon: History, requires: ["audit.read"] },
+    ],
+  },
+  {
+    title: "Account",
+    items: [{ href: "/account/security", label: "Security", icon: ShieldCheck }],
+  },
+];
+
+/** Sections/items this admin may see (empty sections are dropped). */
+export function visibleNav(permissions: readonly string[]): NavSection[] {
+  return NAV.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => (i.requires ?? []).every((p) => permissions.includes(p))),
+  })).filter((s) => s.items.length > 0);
+}

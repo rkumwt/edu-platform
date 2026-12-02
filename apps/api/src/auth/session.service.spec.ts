@@ -29,6 +29,7 @@ const live = (over: Record<string, unknown> = {}) => ({
   rotatedAt: null,
   expiresAt: new Date(NOW.getTime() + 86_400_000),
   sessionStartedAt: new Date(NOW.getTime() - 3_600_000),
+  audience: "user",
   user: { isActive: true, deletedAt: null },
   ...over,
 });
@@ -56,6 +57,13 @@ describe("SessionService.rotate", () => {
       familyId: "f1",
       sessionStartedAt: live().sessionStartedAt,
     });
+  });
+
+  it("refuses to rotate a token from the other audience", async () => {
+    expect(await codeOf(setup(live({ audience: "admin" })).service.rotate("x", meta))).toBe(
+      "SESSION_INVALID",
+    );
+    expect(await codeOf(setup(live()).service.rotate("x", meta, "admin"))).toBe("SESSION_INVALID");
   });
 
   it("rejects unknown, revoked and expired tokens", async () => {

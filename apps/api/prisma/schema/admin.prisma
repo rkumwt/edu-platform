@@ -1,0 +1,150 @@
+// Admin access control: roles, permissions, admin accounts, invites, audit log.
+// Permission keys and system roles are defined in @repo/types (permissions.ts)
+// and synced into these tables by the `permissions-and-roles` seeder.
+
+enum AdminStatus {
+  invited
+  active
+  deactivated
+
+  @@map("admin_status")
+}
+
+model Role {
+  id          String  @id @default(uuid(7)) @db.Uuid
+  name        String  @unique
+  description String?
+  /// Built-in role: permissions come from code and can't be edited or deleted.
+  isSystem    Boolean @default(false) @map("is_system")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  permissions RolePermission[]
+  admins      AdminProfile[]
+  invites     AdminInvite[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String @id @default(uuid(7)) @db.Uuid
+  /// e.g. "users.read" — must match PERMISSIONS in @repo/types.
+  key         String @unique
+  group       String
+  description String
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+/// One row per admin account (the person is a `users` row with user_type = admin).
+model AdminProfile {
+  userId             String      @id @map("user_id") @db.Uuid
+  roleId             String      @map("role_id") @db.Uuid
+  invitedById        String?     @map("invited_by") @db.Uuid
+  status             AdminStatus @default(invited)
+  /// AES-256-GCM encrypted TOTP secret ("v1:iv:tag:ciphertext"). Null until set up.
+  twoFactorSecret    String?     @map("two_factor_secret")
+  twoFactorEnabledAt DateTime?   @map("two_factor_enabled_at") @db.Timestamptz(3)
+  /// Last accepted TOTP time step: a code can't be replayed.
+  lastTotpStep       BigInt?     @map("last_totp_step")
+  lastLoginAt        DateTime?   @map("last_login_at") @db.Timestamptz(3)
+  deactivatedAt      DateTime?   @map("deactivated_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       User             @relation("AdminProfileUser", fields: [userId], references: [id], onDelete: Cascade)
+  role       Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedBy  User?            @relation("AdminInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  examScopes AdminExamScope[]
+
+  @@index([roleId])
+  @@map("admin_profiles")
+}
+
+/// Exams an admin may work on. No rows = all exams.
+model AdminExamScope {
+  adminUserId String @map("admin_user_id") @db.Uuid
+  examId      String @map("exam_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  admin AdminProfile @relation(fields: [adminUserId], references: [userId], onDelete: Cascade)
+  exam  Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@id([adminUserId, examId])
+  @@index([examId])
+  @@map("admin_exam_scopes")
+}
+
+model AdminInvite {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  email       String
+  roleId      String    @map("role_id") @db.Uuid
+  /// Exam scopes to apply on acceptance (empty = all exams).
+  examIds     String[]  @default([]) @map("exam_ids") @db.Uuid
+  /// SHA-256 of the emailed token.
+  tokenHash   String    @unique @map("token_hash")
+  invitedById String?   @map("invited_by") @db.Uuid
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  role      Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  invitedBy User? @relation("AdminInviteSentBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([email])
+  @@map("admin_invites")
+}
+
+/// Append-only record of admin write actions (and admin sign-ins).
+model AuditLog {
+  id          String  @id @default(uuid(7)) @db.Uuid
+  /// Null for actions before sign-in completes (e.g. failed login).
+  adminUserId String? @map("admin_user_id") @db.Uuid
+  /// e.g. "admin.invite", "role.update", "user.block"
+  action      String
+  entityType  String? @map("entity_type")
+  entityId    String? @map("entity_id")
+  before      Json?
+  after       Json?
+  ip          String?
+  userAgent   String? @map("user_agent")
+  requestId   String? @map("request_id")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  admin User? @relation("AuditLogAdmin", fields: [adminUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([adminUserId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action])
+  @@map("audit_logs")
+}

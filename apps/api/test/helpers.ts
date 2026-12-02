@@ -9,7 +9,9 @@ export async function resetDatabase(app: INestApplication): Promise<void> {
   const prisma = app.get(PrismaService);
   await prisma.$executeRawUnsafe(
     `TRUNCATE users, user_profiles, oauth_accounts, refresh_tokens, verification_tokens,
-              user_target_exams, exams, reserved_usernames, seed_runs RESTART IDENTITY CASCADE`,
+              user_target_exams, exams, reserved_usernames, seed_runs,
+              roles, permissions, role_permissions, admin_profiles, admin_exam_scopes,
+              admin_invites, audit_logs RESTART IDENTITY CASCADE`,
   );
   // SeedService belongs to the CLI module, not the HTTP app; build it directly.
   await new SeedService(prisma).run();

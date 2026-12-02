@@ -1,0 +1,55 @@
+import { SYSTEM_ROLES } from "@repo/types";
+import { describe, expect, it } from "vitest";
+import { visibleNav } from "@/components/panel/nav";
+import { decideAdminAccess } from "@/lib/route-access";
+import { safeNext } from "@/lib/safe-path";
+
+const labels = (perms: readonly string[]) =>
+  visibleNav(perms).flatMap((s) => s.items.map((i) => i.label));
+
+describe("admin navigation", () => {
+  it("Content Manager sees only content items (plus dashboard/account)", () => {
+    expect(labels(SYSTEM_ROLES["Content Manager"].permissions)).toEqual([
+      "Dashboard",
+      "Subjects & topics",
+      "Question bank",
+      "Tests",
+      "Security",
+    ]);
+  });
+
+  it("Support sees users but not administration", () => {
+    const l = labels(SYSTEM_ROLES.Support.permissions);
+    expect(l).toContain("Users");
+    expect(l).not.toContain("Admins");
+    expect(l).not.toContain("Subjects & topics");
+  });
+
+  it("Super Admin sees everything", () => {
+    expect(labels(SYSTEM_ROLES["Super Admin"].permissions)).toEqual(
+      expect.arrayContaining(["Admins", "Roles", "Users", "Activity log", "Question bank"]),
+    );
+  });
+});
+
+describe("admin route access", () => {
+  it("sends signed-out admins to login, keeping the target", () => {
+    expect(decideAdminAccess("/users", "?q=x", { access: false, hint: false })).toBe(
+      "/login?next=%2Fusers%3Fq%3Dx",
+    );
+  });
+  it("tries a silent refresh when only the hint cookie is left", () => {
+    expect(decideAdminAccess("/roles", "", { access: false, hint: true })).toBe(
+      "/refresh?next=%2Froles",
+    );
+  });
+  it("leaves public pages open and skips login when signed in", () => {
+    expect(decideAdminAccess("/invite", "?token=x", { access: false, hint: false })).toBeNull();
+    expect(decideAdminAccess("/login", "", { access: true, hint: true })).toBe("/");
+    expect(decideAdminAccess("/", "", { access: true, hint: true })).toBeNull();
+  });
+  it("rejects off-site next targets", () => {
+    expect(safeNext("//evil.com")).toBe("/");
+    expect(safeNext("/admins")).toBe("/admins");
+  });
+});

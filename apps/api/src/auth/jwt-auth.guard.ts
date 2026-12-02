@@ -2,6 +2,7 @@ import { type ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { AuthGuard } from "@nestjs/passport";
 import { AuthError } from "./session.service.js";
+import { IS_ADMIN_ROUTE } from "../admin/access/metadata.js";
 import { IS_PUBLIC } from "./decorators/public.decorator.js";
 
 /**
@@ -16,6 +17,15 @@ export class JwtAuthGuard extends AuthGuard("jwt") {
 
   override async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== "http") return true;
+    // Admin routes have their own guard (AdminAuthGuard) and cookies.
+    if (
+      this.reflector.getAllAndOverride<boolean>(IS_ADMIN_ROUTE, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    ) {
+      return true;
+    }
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [
       context.getHandler(),
       context.getClass(),

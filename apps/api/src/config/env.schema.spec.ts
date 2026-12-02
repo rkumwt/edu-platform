@@ -4,6 +4,7 @@ const base = {
   DATABASE_URL: "postgresql://u:p@localhost:5432/db",
   STORAGE_SIGNING_SECRET: "s".repeat(32),
   JWT_ACCESS_SECRET: "j".repeat(32),
+  TWO_FACTOR_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
 };
 
 describe("validateEnv", () => {
@@ -48,12 +49,14 @@ describe("validateEnv", () => {
       validateEnv({
         DATABASE_URL: base.DATABASE_URL,
         JWT_ACCESS_SECRET: base.JWT_ACCESS_SECRET,
+        TWO_FACTOR_ENCRYPTION_KEY: base.TWO_FACTOR_ENCRYPTION_KEY,
         STORAGE_DRIVER: "s3",
       }),
     ).toThrow(/S3_BUCKET/);
     const env = validateEnv({
       DATABASE_URL: base.DATABASE_URL,
       JWT_ACCESS_SECRET: base.JWT_ACCESS_SECRET,
+      TWO_FACTOR_ENCRYPTION_KEY: base.TWO_FACTOR_ENCRYPTION_KEY,
       STORAGE_DRIVER: "s3",
       S3_BUCKET: "b",
     });

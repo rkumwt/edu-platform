@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { type Request } from "express";
+import { AdminModule } from "./admin/admin.module.js";
 import { AuthCoreModule } from "./auth/auth-core.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { JwtAuthGuard } from "./auth/jwt-auth.guard.js";
@@ -39,6 +40,7 @@ export const E2E_THROTTLE_HEADER = "x-e2e-throttle";
     AuthModule,
     UsersModule,
     ExamsModule,
+    AdminModule,
     HealthModule,
   ],
   providers: [

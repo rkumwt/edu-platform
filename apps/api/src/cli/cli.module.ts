@@ -1,10 +1,12 @@
 import { Module } from "@nestjs/common";
+import { AdminModule } from "../admin/admin.module.js";
+import { AuthCoreModule } from "../auth/auth-core.module.js";
 import { CoreModule } from "../core.module.js";
 import { SeedService } from "../seed/seed.service.js";
 
 /** Everything the CLI needs: infrastructure but no HTTP server. */
 @Module({
-  imports: [CoreModule],
+  imports: [CoreModule, AuthCoreModule, AdminModule],
   providers: [SeedService],
 })
 export class CliModule {}
