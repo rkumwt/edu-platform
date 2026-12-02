@@ -22,6 +22,12 @@ import { UsersModule } from "./users/users.module.js";
 
 /** e2e tests send this header in the one test that checks rate limiting. */
 export const E2E_THROTTLE_HEADER = "x-e2e-throttle";
+/**
+ * Browser test suites (Playwright) send this to skip rate limits on the
+ * local dev server; they sign up more than 5 accounts a minute. Honoured only
+ * when NODE_ENV=development, never in production.
+ */
+export const DEV_SKIP_THROTTLE_HEADER = "x-dev-skip-throttle";
 
 @Module({
   imports: [
@@ -38,8 +44,11 @@ export const E2E_THROTTLE_HEADER = "x-e2e-throttle";
           { ttl: config.get("THROTTLE_TTL_SEC") * 1000, limit: config.get("THROTTLE_LIMIT") },
         ],
         // e2e suites log in many times per minute; only NODE_ENV=test can skip.
-        skipIf: (ctx) =>
-          config.isTest && !ctx.switchToHttp().getRequest<Request>().headers[E2E_THROTTLE_HEADER],
+        skipIf: (ctx) => {
+          const headers = ctx.switchToHttp().getRequest<Request>().headers;
+          if (config.isTest) return !headers[E2E_THROTTLE_HEADER];
+          return config.get("NODE_ENV") === "development" && !!headers[DEV_SKIP_THROTTLE_HEADER];
+        },
       }),
     }),
     AuthCoreModule,

@@ -9,6 +9,8 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:3001",
     channel: "chrome",
+    // Skips API rate limits on the dev server (ignored outside NODE_ENV=development).
+    extraHTTPHeaders: { "x-dev-skip-throttle": "1" },
     headless: true,
     trace: "retain-on-failure",
   },

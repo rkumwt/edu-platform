@@ -1,5 +1,6 @@
 import { type INestApplication } from "@nestjs/common";
 import { PrismaService } from "../src/prisma/prisma.service.js";
+import { SettingsService } from "../src/rewards/settings.service.js";
 import { SeedService } from "../src/seed/seed.service.js";
 
 const MAILPIT_API = "http://localhost:8025/api/v1";
@@ -13,8 +14,10 @@ export async function resetDatabase(app: INestApplication): Promise<void> {
               roles, permissions, role_permissions, admin_profiles, admin_exam_scopes,
               admin_invites, audit_logs, subjects, topics, notes, files, questions, tests,
               test_questions, test_attempts, plans, orders, payments, payment_events,
-              subscriptions, refunds RESTART IDENTITY CASCADE`,
+              subscriptions, refunds, referrals, affiliates, point_transactions, settings
+              RESTART IDENTITY CASCADE`,
   );
+  app.get(SettingsService, { strict: false }).clearCache();
   // SeedService belongs to the CLI module, not the HTTP app; build it directly.
   await new SeedService(prisma).run();
 }

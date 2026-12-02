@@ -14,7 +14,10 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     <nav className="grid gap-1" aria-label="Main">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        // "/dashboard" has child pages of its own (orders, refer…): match it exactly.
+        const active =
+          pathname === item.href ||
+          (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
         const cls = cn(
           "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
           active

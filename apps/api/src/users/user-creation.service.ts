@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from "@nestjs/common";
 import { type Language } from "@repo/types";
 import { uniqueTarget } from "../prisma/prisma-errors.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { referralFlags } from "../rewards/referral-flags.js";
 import { generateReferralCode, generateUsername } from "./identifiers.js";
 
 export interface NewUser {
@@ -13,6 +14,8 @@ export interface NewUser {
   referralCode?: string;
   preferredLanguage?: Language;
   google?: { providerAccountId: string; email: string };
+  /** Signup request, for referral fraud checks. */
+  meta?: { ip: string | null; userAgent: string | null };
 }
 
 const MAX_ATTEMPTS = 5;
@@ -26,15 +29,7 @@ export class UserCreationService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(input: NewUser) {
-    const referrer = input.referralCode
-      ? await this.prisma.db.user.findUnique({
-          where: { referralCode: input.referralCode },
-          select: { id: true, email: true },
-        })
-      : null;
-    // Self-referral by the same email is impossible here (new account), but
-    // a deleted account's code is ignored by the soft-delete filter above.
-    const referredByUserId = referrer && referrer.email !== input.email ? referrer.id : null;
+    const referral = await this.resolveReferral(input);
 
     for (let attempt = 0; ; attempt++) {
       const username = await this.freeUsername(input.fullName, input.email, attempt);
@@ -45,7 +40,8 @@ export class UserCreationService {
             passwordHash: input.passwordHash ?? null,
             referralCode: generateReferralCode(input.fullName, input.email, attempt),
             signupReferralCode: input.referralCode ?? null,
-            referredByUserId,
+            referredByUserId: referral?.referrerId ?? null,
+            ...(referral ? { referralReceived: { create: referral } } : {}),
             emailVerifiedAt: input.emailVerified ? new Date() : null,
             profile: {
               create: {
@@ -80,6 +76,50 @@ export class UserCreationService {
         throw err;
       }
     }
+  }
+
+  /**
+   * A user referral code → a pending referral (with fraud flags). An
+   * affiliate code (or an unknown one) is kept only as signupReferralCode.
+   * A deleted account's code is ignored by the soft-delete filter.
+   */
+  private async resolveReferral(input: NewUser) {
+    if (!input.referralCode) return null;
+    const referrer = await this.prisma.db.user.findUnique({
+      where: { referralCode: input.referralCode },
+      select: { id: true, email: true, isActive: true },
+    });
+    if (!referrer || !referrer.isActive || referrer.email === input.email) return null;
+    const ip = input.meta?.ip ?? null;
+    const userAgent = input.meta?.userAgent ?? null;
+    const since = new Date(Date.now() - 30 * 86_400_000);
+    const [referrerSessions, recentSignupsSameIp] = await Promise.all([
+      this.prisma.refreshToken.findMany({
+        where: { userId: referrer.id, createdAt: { gte: since } },
+        select: { ip: true, userAgent: true },
+        take: 200,
+      }),
+      ip
+        ? this.prisma.referral.count({
+            where: { signupIp: ip, createdAt: { gte: new Date(Date.now() - 86_400_000) } },
+          })
+        : 0,
+    ]);
+    const reasons = referralFlags({
+      refereeEmail: input.email,
+      referrerEmail: referrer.email,
+      signupIp: ip,
+      signupUserAgent: userAgent,
+      referrerSessions,
+      recentSignupsSameIp,
+    });
+    return {
+      referrerId: referrer.id,
+      codeUsed: input.referralCode,
+      flags: { reasons },
+      signupIp: ip,
+      signupUserAgent: userAgent?.slice(0, 500) ?? null,
+    };
   }
 
   /** Username not taken and not reserved. */

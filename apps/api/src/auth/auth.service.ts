@@ -54,6 +54,7 @@ export class AuthService {
       passwordHash: await this.passwords.hash(input.password),
       referralCode: input.referralCode,
       preferredLanguage: lang,
+      meta,
     });
     await this.sendVerifyEmail(user.id);
     const tokens = await this.startSession(user.id, meta);
@@ -263,6 +264,7 @@ export class AuthService {
       emailVerified: true,
       referralCode: opts.referralCode,
       google: { providerAccountId: identity.providerAccountId, email: identity.email },
+      meta,
     });
     return this.googleSession(user.id, meta, true, false);
   }

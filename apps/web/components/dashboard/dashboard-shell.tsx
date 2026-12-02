@@ -13,6 +13,7 @@ import { GraduationCap, Menu } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { PointsBadge } from "@/components/rewards/points-badge";
 import { useMe } from "@/hooks/use-me";
 import { Link } from "@/i18n/navigation";
 import { SidebarNav } from "./sidebar-nav";
@@ -65,6 +66,7 @@ export function DashboardShell({
           </Sheet>
           <div className="md:hidden">{brand}</div>
           <div className="ml-auto flex items-center gap-2">
+            <PointsBadge />
             <LanguageSwitcher />
             <UserMenu me={me} />
           </div>

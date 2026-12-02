@@ -24,7 +24,18 @@ export const planInputSchema = z.object({
 });
 export const planUpdateSchema = planInputSchema.omit({ examId: true }).partial();
 
-export const createOrderSchema = z.object({ planId: z.uuid() });
+export const createOrderSchema = z.object({
+  planId: z.uuid(),
+  /** Spend points on this order (capped by max_redeem_percent). */
+  usePoints: z.boolean().default(false),
+});
+export const checkoutQuoteQuerySchema = z.object({
+  planId: z.uuid(),
+  usePoints: z
+    .enum(["true", "false", "1", "0"])
+    .default("false")
+    .transform((v) => v === "true" || v === "1"),
+});
 export const verifyPaymentSchema = z.object({
   paymentId: z.string().min(4).max(100),
   signature: z.string().min(10).max(200),
@@ -83,6 +94,22 @@ export interface CheckoutOrderDto {
   prefill: { email: string; name: string };
 }
 
+/** Price breakdown shown before paying; createOrder charges exactly this. */
+export interface CheckoutQuoteDto {
+  planId: string;
+  basePaise: number;
+  discountPaise: number;
+  /** Why there's a discount: the code and its source, or null. */
+  discount: { code: string; kind: "referral" | "affiliate"; percent: number } | null;
+  pointsBalance: number;
+  /** Most points this order can take (cap and balance applied). */
+  pointsUsable: number;
+  pointsUsed: number;
+  pointsDiscountPaise: number;
+  pointValuePaise: number;
+  amountPaise: number;
+}
+
 export interface OrderDto {
   id: string;
   status: OrderStatus;
@@ -90,6 +117,7 @@ export interface OrderDto {
   plan: { id: string; name: string; nameHi: string; durationDays: number };
   basePaise: number;
   discountPaise: number;
+  pointsUsed: number;
   pointsDiscountPaise: number;
   taxPaise: number;
   amountPaise: number;

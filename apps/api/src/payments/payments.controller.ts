@@ -15,7 +15,12 @@ import {
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
-import { createOrderSchema, type SubscriptionDto, verifyPaymentSchema } from "@repo/types";
+import {
+  checkoutQuoteQuerySchema,
+  createOrderSchema,
+  type SubscriptionDto,
+  verifyPaymentSchema,
+} from "@repo/types";
 import { type Request, type Response } from "express";
 import { z } from "zod";
 import { type AuthUser } from "../auth/auth.types.js";
@@ -30,6 +35,7 @@ import { ReceiptsService } from "./receipts.service.js";
 
 class CreateOrderDto extends createZodDto(createOrderSchema) {}
 class VerifyDto extends createZodDto(verifyPaymentSchema) {}
+class QuoteQueryDto extends createZodDto(checkoutQuoteQuerySchema) {}
 class MockCheckoutDto extends createZodDto(
   z.object({ orderId: z.uuid(), outcome: z.enum(["captured", "failed"]) }),
 ) {}
@@ -61,7 +67,13 @@ export class PaymentsController {
   @Post("orders")
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   createOrder(@CurrentUser() user: AuthUser, @Body() dto: CreateOrderDto) {
-    return this.payments.createOrder(user.id, dto.planId);
+    return this.payments.createOrder(user.id, dto.planId, dto.usePoints);
+  }
+
+  /** Price breakdown (discount, points) before paying. */
+  @Get("checkout/quote")
+  quote(@CurrentUser() user: AuthUser, @Query() q: QuoteQueryDto) {
+    return this.payments.quote(user.id, q.planId, q.usePoints);
   }
 
   @Post("orders/:id/verify")

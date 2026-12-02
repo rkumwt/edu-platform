@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AppConfigService } from "../config/app-config.service.js";
+import { RewardsModule } from "../rewards/rewards.module.js";
 import { CommerceAdminController } from "./admin/commerce-admin.controller.js";
 import { CommerceAdminService } from "./admin/commerce-admin.service.js";
 import { MockGateway } from "./gateway/mock.gateway.js";
@@ -12,6 +13,7 @@ import { PlansService } from "./plans.service.js";
 import { ReceiptsService } from "./receipts.service.js";
 
 @Module({
+  imports: [RewardsModule],
   controllers: [PaymentsController, CommerceAdminController],
   providers: [
     {

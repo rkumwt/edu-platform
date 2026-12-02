@@ -29,7 +29,10 @@ describe("admin navigation", () => {
 
   it("Finance sees commerce, not content or administration", () => {
     const l = labels(SYSTEM_ROLES.Finance.permissions);
-    expect(l).toEqual(expect.arrayContaining(["Plans", "Orders", "Subscriptions", "Refunds"]));
+    expect(l).toEqual(
+      expect.arrayContaining(["Plans", "Orders", "Subscriptions", "Refunds", "Points"]),
+    );
+    expect(l).not.toContain("Referral & points settings");
     expect(l).not.toContain("Question bank");
     expect(l).not.toContain("Admins");
   });

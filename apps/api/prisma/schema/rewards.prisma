@@ -1,0 +1,120 @@
+// Referrals, affiliate promo codes and the points ledger.
+
+enum ReferralStatus {
+  /// Signed up with the code; no paid order yet.
+  pending
+  /// First order paid; reward held until hold_until (refund window).
+  qualified
+  /// Points credited.
+  rewarded
+  /// Rejected by an admin, or the qualifying order was refunded.
+  rejected
+
+  @@map("referral_status")
+}
+
+enum PointTxType {
+  earn
+  redeem
+  expire
+  admin_adjust
+  refund
+
+  @@map("point_tx_type")
+}
+
+enum PointSource {
+  referral
+  test
+  streak
+  admin
+  profile
+  /// Redeemed at checkout / returned when an order fails or is refunded.
+  order
+
+  @@map("point_source")
+}
+
+model Referral {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  referrerId       String         @map("referrer_id") @db.Uuid
+  /// One referrer per user, locked at signup.
+  refereeId        String         @unique @map("referee_id") @db.Uuid
+  codeUsed         String         @map("code_used")
+  status           ReferralStatus @default(pending)
+  qualifiedOrderId String?        @unique @map("qualified_order_id") @db.Uuid
+  rewardPoints     Int?           @map("reward_points")
+  holdUntil        DateTime?      @map("hold_until") @db.Timestamptz(3)
+  /// { reasons: string[] } — non-empty means an admin must approve before the reward.
+  flags            Json           @default("{\"reasons\":[]}")
+  signupIp         String?        @map("signup_ip")
+  signupUserAgent  String?        @map("signup_user_agent")
+  reviewedById     String?        @map("reviewed_by_id") @db.Uuid
+  reviewedAt       DateTime?      @map("reviewed_at") @db.Timestamptz(3)
+  rejectReason     String?        @map("reject_reason")
+  rewardedAt       DateTime?      @map("rewarded_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  referrer       User   @relation("ReferralsMade", fields: [referrerId], references: [id], onDelete: Restrict)
+  referee        User   @relation("ReferralReceived", fields: [refereeId], references: [id], onDelete: Restrict)
+  qualifiedOrder Order? @relation(fields: [qualifiedOrderId], references: [id], onDelete: Restrict)
+  reviewedBy     User?  @relation("ReferralsReviewed", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@index([referrerId, createdAt])
+  @@index([status, holdUntil])
+  @@index([signupIp, createdAt])
+  @@map("referrals")
+}
+
+/// Admin-created promo codes (YouTubers, coaching centres). Discount only:
+/// no commission or payouts.
+model Affiliate {
+  id                     String  @id @default(uuid(7)) @db.Uuid
+  name                   String
+  /// Uppercase; never equal to a user's referral code.
+  code                   String  @unique
+  refereeDiscountPercent Int     @map("referee_discount_percent")
+  isActive               Boolean @default(true) @map("is_active")
+  note                   String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("affiliates")
+}
+
+/// Append-only points ledger. Positive rows are "lots" that are spent
+/// oldest-expiry-first (FIFO): `remaining` is what's left of a lot.
+/// Negative rows record which lots they consumed in `allocations`, so a
+/// reversal (failed/refunded order) puts points back into the same lots.
+model PointTransaction {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  userId      String      @map("user_id") @db.Uuid
+  points      Int
+  type        PointTxType
+  source      PointSource
+  /// Order id, referral id, … depending on source.
+  referenceId String?     @map("reference_id")
+  note        String?
+  /// Lots only.
+  expiresAt   DateTime?   @map("expires_at") @db.Timestamptz(3)
+  remaining   Int         @default(0)
+  /// Debits only: [{ lotId, points }].
+  allocations Json?
+  /// Debits only: set when the debit was put back (order failed/refunded).
+  reversedAt  DateTime?   @map("reversed_at") @db.Timestamptz(3)
+  createdById String?     @map("created_by_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User  @relation("PointTransactions", fields: [userId], references: [id], onDelete: Restrict)
+  createdBy User? @relation("PointAdjustments", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([userId, remaining, expiresAt])
+  @@index([expiresAt, remaining])
+  @@index([referenceId])
+  @@map("point_transactions")
+}
