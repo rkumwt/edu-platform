@@ -2,7 +2,10 @@ import "reflect-metadata";
 import { Logger, type INestApplicationContext } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { QueueEvents } from "bullmq";
+import { SUPER_ADMIN_ROLE, emailSchema } from "@repo/types";
+import { AdminsService } from "./admin/admins/admins.service.js";
 import { CliModule } from "./cli/cli.module.js";
+import { PrismaService } from "./prisma/prisma.service.js";
 import { AppConfigService } from "./config/app-config.service.js";
 import { MailService } from "./mail/mail.service.js";
 import { QUEUES } from "./redis/queue.module.js";
@@ -16,6 +19,7 @@ import { STORAGE_ADAPTER, type StorageAdapter } from "./storage/storage.types.js
  *   pnpm cli seed [seederName]   (or: pnpm db:seed)
  *   pnpm cli mail:test you@example.com
  *   pnpm cli storage:test
+ *   pnpm cli admin:invite-super you@example.com
  */
 type Command = (app: INestApplicationContext, args: string[]) => Promise<void>;
 
@@ -47,6 +51,29 @@ const commands: Record<string, Command> = {
     } finally {
       await events.close();
     }
+  },
+
+  /**
+   * Bootstraps the first Super Admin (or recovers a lost one): creates a
+   * Super Admin invite, emails it and prints the link. Shell access to the
+   * server is the authority here, so no admin session is needed.
+   */
+  async "admin:invite-super"(app, [rawEmail]) {
+    const email = emailSchema.safeParse(rawEmail);
+    if (!email.success) throw new Error("Usage: admin:invite-super <email>");
+    const prisma = app.get(PrismaService);
+    const role = await prisma.role.findUnique({ where: { name: SUPER_ADMIN_ROLE } });
+    if (!role) throw new Error("Super Admin role missing: run `pnpm db:seed` first");
+    const existing = await prisma.adminProfile.count({
+      where: { status: "active", roleId: role.id },
+    });
+    if (existing > 0)
+      log.warn(`${existing} active Super Admin(s) already exist; creating another invite anyway.`);
+    const invite = await app
+      .get(AdminsService)
+      .invite(null, { email: email.data, roleId: role.id, examIds: [] });
+    log.log(`Super Admin invite for ${invite.email} (expires ${invite.expiresAt}):`);
+    log.log(invite.url);
   },
 
   async "storage:test"(app) {
