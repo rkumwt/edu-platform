@@ -11,9 +11,11 @@ import { ResponseInterceptor } from "./common/interceptors/response.interceptor.
 import { LoggerModule } from "./common/logger/logger.module.js";
 import { ZodValidationPipe } from "./common/pipes/zod-validation.pipe.js";
 import { AppConfigService } from "./config/app-config.service.js";
+import { ContentModule } from "./content/content.module.js";
 import { CoreModule } from "./core.module.js";
 import { ExamsModule } from "./exams/exams.module.js";
 import { HealthModule } from "./health/health.module.js";
+import { SubscriptionsModule } from "./subscriptions/subscriptions.module.js";
 import { UsersModule } from "./users/users.module.js";
 
 /** e2e tests send this header in the one test that checks rate limiting. */
@@ -41,6 +43,8 @@ export const E2E_THROTTLE_HEADER = "x-e2e-throttle";
     UsersModule,
     ExamsModule,
     AdminModule,
+    SubscriptionsModule,
+    ContentModule,
     HealthModule,
   ],
   providers: [

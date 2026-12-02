@@ -33,7 +33,7 @@ cp apps/web/.env.example apps/web/.env.local
 cp apps/admin/.env.example apps/admin/.env.local
 docker compose up -d
 pnpm --filter @repo/api db:deploy   # apply database migrations
-pnpm --filter @repo/api db:seed     # exams, reserved usernames
+pnpm --filter @repo/api db:seed     # exams, roles, demo content (dev only)
 pnpm dev
 ```
 

@@ -1,0 +1,264 @@
+// Study content and mock tests. Every content row belongs to one exam, so
+// admin exam scopes (admin_exam_scopes) can be enforced with a single filter.
+// Notes, files, questions and tests go through draft → in_review → published.
+
+enum ContentStatus {
+  draft
+  in_review
+  published
+
+  @@map("content_status")
+}
+
+enum Difficulty {
+  easy
+  medium
+  hard
+
+  @@map("difficulty")
+}
+
+enum QuestionType {
+  /// One correct option out of 2–5.
+  mcq
+
+  @@map("question_type")
+}
+
+enum AttemptStatus {
+  in_progress
+  submitted
+
+  @@map("attempt_status")
+}
+
+model Subject {
+  id        String @id @default(uuid(7)) @db.Uuid
+  examId    String @map("exam_id") @db.Uuid
+  name      String
+  nameHi    String @map("name_hi")
+  slug      String
+  sortOrder Int    @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam      Exam          @relation(fields: [examId], references: [id], onDelete: Restrict)
+  topics    Topic[]
+  notes     Note[]
+  files     ContentFile[]
+  questions Question[]
+
+  @@unique([examId, slug])
+  @@map("subjects")
+}
+
+model Topic {
+  id        String @id @default(uuid(7)) @db.Uuid
+  subjectId String @map("subject_id") @db.Uuid
+  name      String
+  nameHi    String @map("name_hi")
+  slug      String
+  sortOrder Int    @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subject   Subject       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  notes     Note[]
+  files     ContentFile[]
+  questions Question[]
+
+  @@unique([subjectId, slug])
+  @@map("topics")
+}
+
+/// Soft-deletable. One row per language (translations are separate notes).
+model Note {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  examId        String        @map("exam_id") @db.Uuid
+  subjectId     String        @map("subject_id") @db.Uuid
+  topicId       String?       @map("topic_id") @db.Uuid
+  title         String
+  language      Language
+  /// Sanitised HTML (allow-list) from the admin editor.
+  bodyHtml      String        @map("body_html")
+  isFree        Boolean       @default(false) @map("is_free")
+  status        ContentStatus @default(draft)
+  /// Reviewer's note when sent back to draft.
+  reviewNote    String?       @map("review_note")
+  createdById   String?       @map("created_by") @db.Uuid
+  updatedById   String?       @map("updated_by") @db.Uuid
+  publishedById String?       @map("published_by") @db.Uuid
+  submittedAt   DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  publishedAt   DateTime?     @map("published_at") @db.Timestamptz(3)
+  deletedAt     DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Restrict)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic   Topic?  @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@index([examId, status])
+  @@index([subjectId])
+  @@map("notes")
+}
+
+/// Uploaded PDFs (stored through the storage adapter, private). Soft-deletable.
+model ContentFile {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  examId        String        @map("exam_id") @db.Uuid
+  subjectId     String?       @map("subject_id") @db.Uuid
+  topicId       String?       @map("topic_id") @db.Uuid
+  title         String
+  language      Language
+  storageKey    String        @unique @map("storage_key")
+  sizeBytes     Int           @map("size_bytes")
+  mimeType      String        @default("application/pdf") @map("mime_type")
+  isFree        Boolean       @default(false) @map("is_free")
+  status        ContentStatus @default(draft)
+  reviewNote    String?       @map("review_note")
+  createdById   String?       @map("created_by") @db.Uuid
+  updatedById   String?       @map("updated_by") @db.Uuid
+  publishedById String?       @map("published_by") @db.Uuid
+  submittedAt   DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  publishedAt   DateTime?     @map("published_at") @db.Timestamptz(3)
+  deletedAt     DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam    Exam     @relation(fields: [examId], references: [id], onDelete: Restrict)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  topic   Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@index([examId, status])
+  @@map("files")
+}
+
+/// Soft-deletable. Options: [{ key: "A", text }, …]; correct_option is one key.
+model Question {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  examId        String        @map("exam_id") @db.Uuid
+  subjectId     String        @map("subject_id") @db.Uuid
+  topicId       String?       @map("topic_id") @db.Uuid
+  type          QuestionType  @default(mcq)
+  language      Language
+  text          String
+  options       Json
+  correctOption String        @map("correct_option")
+  explanation   String?
+  difficulty    Difficulty    @default(medium)
+  /// Where it came from, e.g. "RPSC Programmer 2019".
+  source        String?
+  status        ContentStatus @default(draft)
+  reviewNote    String?       @map("review_note")
+  createdById   String?       @map("created_by") @db.Uuid
+  updatedById   String?       @map("updated_by") @db.Uuid
+  publishedById String?       @map("published_by") @db.Uuid
+  submittedAt   DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  publishedAt   DateTime?     @map("published_at") @db.Timestamptz(3)
+  deletedAt     DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam    Exam           @relation(fields: [examId], references: [id], onDelete: Restrict)
+  subject Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic   Topic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  tests   TestQuestion[]
+
+  @@index([examId, status])
+  @@index([subjectId, topicId])
+  @@map("questions")
+}
+
+/// A timed mock test. Soft-deletable.
+model Test {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  examId           String        @map("exam_id") @db.Uuid
+  title            String
+  description      String?
+  durationMin      Int           @map("duration_min")
+  marksPerQuestion Decimal       @default(1) @map("marks_per_question") @db.Decimal(6, 2)
+  /// Deducted per wrong answer (e.g. 0.33). Unanswered = 0.
+  negativeMarks    Decimal       @default(0) @map("negative_marks") @db.Decimal(6, 2)
+  isFree           Boolean       @default(false) @map("is_free")
+  /// Schedule: attempts can only start inside this window (null = open).
+  availableFrom    DateTime?     @map("available_from") @db.Timestamptz(3)
+  availableUntil   DateTime?     @map("available_until") @db.Timestamptz(3)
+  status           ContentStatus @default(draft)
+  reviewNote       String?       @map("review_note")
+  createdById      String?       @map("created_by") @db.Uuid
+  updatedById      String?       @map("updated_by") @db.Uuid
+  publishedById    String?       @map("published_by") @db.Uuid
+  submittedAt      DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  publishedAt      DateTime?     @map("published_at") @db.Timestamptz(3)
+  deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam      Exam           @relation(fields: [examId], references: [id], onDelete: Restrict)
+  questions TestQuestion[]
+  attempts  TestAttempt[]
+
+  @@index([examId, status])
+  @@map("tests")
+}
+
+model TestQuestion {
+  testId     String @map("test_id") @db.Uuid
+  questionId String @map("question_id") @db.Uuid
+  position   Int
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  test     Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([testId, questionId])
+  @@unique([testId, position])
+  @@index([questionId])
+  @@map("test_questions")
+}
+
+/// One sitting of a test. Only attempt 1 is ranked (is_ranked). At most one
+/// in_progress attempt per user+test (partial unique index, raw SQL migration).
+model TestAttempt {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  userId        String        @map("user_id") @db.Uuid
+  testId        String        @map("test_id") @db.Uuid
+  attemptNo     Int           @map("attempt_no")
+  status        AttemptStatus @default(in_progress)
+  /// { questionId: "A" | null } — saved continuously while in progress.
+  answers       Json          @default("{}")
+  /// Correct options at submit time, so later question edits can't change old results.
+  answerKey     Json?         @map("answer_key")
+  score         Decimal?      @db.Decimal(8, 2)
+  maxScore      Decimal?      @map("max_score") @db.Decimal(8, 2)
+  correct       Int?
+  wrong         Int?
+  unanswered    Int?
+  timeTakenSec  Int?          @map("time_taken_sec")
+  isRanked      Boolean       @default(false) @map("is_ranked")
+  autoSubmitted Boolean       @default(false) @map("auto_submitted")
+  startedAt     DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  deadlineAt    DateTime      @map("deadline_at") @db.Timestamptz(3)
+  submittedAt   DateTime?     @map("submitted_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  test Test @relation(fields: [testId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, testId, attemptNo])
+  /// Rank query: ranked + submitted attempts of one test.
+  @@index([testId, isRanked, status])
+  @@index([userId, createdAt])
+  @@map("test_attempts")
+}

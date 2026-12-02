@@ -37,6 +37,13 @@ describe("decideAccess", () => {
     expect(decideAccess("/en/login", "", none)).toEqual({ action: "allow" });
     expect(decideAccess("/en/profiles-public", "", none)).toEqual({ action: "allow" });
     expect(decideAccess("/en/settings/security", "", none).action).toBe("redirect");
+    // test-taking and study pages need a session; exam pages stay public
+    expect(decideAccess("/en/attempts/abc", "", none).action).toBe("redirect");
+    expect(decideAccess("/hi/results/abc", "", none).action).toBe("redirect");
+    expect(decideAccess("/en/exams/rpsc-programmer", "", none)).toEqual({ action: "allow" });
+    expect(decideAccess("/en/exams/rpsc-programmer/notes/x", "", none)).toEqual({
+      action: "allow",
+    });
   });
 
   it("splits the locale prefix", () => {

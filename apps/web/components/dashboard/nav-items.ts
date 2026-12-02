@@ -5,7 +5,7 @@ export const NAV_ITEMS = [
   { href: "/dashboard", key: "dashboard", icon: LayoutDashboard },
   { href: "/profile", key: "profile", icon: User },
   { href: "/settings", key: "settings", icon: Settings },
-  { href: "/tests", key: "tests", icon: ClipboardList, soon: true },
-  { href: "/notes", key: "notes", icon: BookOpen, soon: true },
+  { href: "/tests", key: "tests", icon: ClipboardList },
+  { href: "/notes", key: "notes", icon: BookOpen },
   { href: "/leaderboard", key: "leaderboard", icon: Trophy, soon: true },
 ] as const;

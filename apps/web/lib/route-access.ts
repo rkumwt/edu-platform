@@ -1,7 +1,17 @@
 import { routing } from "@/i18n/routing";
 
 /** Paths (without the locale prefix) that need a signed-in user. */
-export const PROTECTED_PREFIXES = ["/dashboard", "/profile", "/settings", "/onboarding"];
+export const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/profile",
+  "/settings",
+  "/onboarding",
+  "/tests",
+  "/attempts",
+  "/results",
+  "/notes",
+  "/files",
+];
 /** Signed-in users are sent away from these to their dashboard. */
 export const GUEST_ONLY = ["/login", "/register"];
 

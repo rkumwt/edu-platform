@@ -1,8 +1,42 @@
 # Progress
 
-## Next: Phase 5 (content and tests)
+## Next: Phase 6 (plans, payments and subscriptions)
 
-Subjects/topics, notes, PDFs, question bank (CSV/Excel import), tests and attempts; draft → in_review → published workflow honouring `content.manage` / `content.publish` and exam scopes (`assertExamAccess`, `examScopeWhere`); admin content UI; web exam pages, test-taking UI, results and ranks.
+Plans/orders/payments/payment_events/subscriptions, `PaymentGateway` interface with Razorpay (test mode), webhook as source of truth (raw body, signature, idempotency), `order.paid` event, receipts, real `SubscriptionService.hasActiveSubscription` (replaces the Phase 5 stub — premium tests/notes/PDFs unlock automatically), pricing/checkout pages, admin plans/orders/subscriptions/refunds.
+
+## Phase 5: Content and tests (done)
+
+**Schema** (`content.prisma`, migrations reviewed):
+
+- `create_content_and_tests` — subjects, topics (per exam, slugs unique per parent), notes (sanitised HTML, one row per language), files (PDFs via the storage adapter), questions (MCQ, options JSON, correct option, explanation, difficulty, language, source), tests (duration, marks/negative marks as decimals, free flag, availability window), test_questions (ordered), test_attempts (answers JSON, answer-key snapshot, score breakdown, `is_ranked`, auto-submit flag, deadline). Notes/files/questions/tests are soft-deletable and carry the review workflow fields.
+- `one_in_progress_attempt_per_test` — hand-written partial unique index (`WHERE status = 'in_progress'`). Verified Prisma sees no drift.
+
+**Workflow:** `draft → in_review → published` (+ reject with note, unpublish). Content Managers create/edit/submit; only `content.publish` publishes/rejects/unpublishes (a publisher may publish straight from draft). Editing something in review returns it to draft; published content must be unpublished first. Tests need ≥1 question and all of them published; questions in a live test can't be unpublished. Exam scopes enforced on every read/write; every action audited with before/after.
+
+**Admin:** subjects/topics tree, question bank (filters, editor), CSV/XLSX import (validate whole file → per-row errors → all-or-nothing import as drafts; template download), notes editor (Tiptap → server-side `sanitize-html` allow-list), PDF upload (25 MB, `%PDF-` magic check, private key, signed preview), test builder (settings, schedule, add/reorder published questions), workflow buttons per permission. `AdminAccessModule` makes admin guards/audit available to feature modules.
+
+**Students:**
+
+- Public: `/exams/[slug]` (tests, syllabus, notes, PDFs with free/premium badges), `/exams/[slug]/notes/[id]` (free notes indexable; premium → locked card).
+- Signed in: `/tests` (tests for target exams + recent attempts), `/tests/[id]` (instructions), `/attempts/[id]` (full-screen: server-corrected timer, question palette, mark-for-review, keyboard shortcuts, debounced autosave with offline retry, leave warning, submit confirmation, auto-submit at 0), `/results/[id]` (score, rank & percentile, breakdown, solutions with filters), `/notes`, `/files/[id]` (browser PDF viewer on a 10-minute signed URL).
+- Attempts: server-enforced deadline (+30 s network grace), resume instead of duplicate, answers never sent while running, scoring in integer hundredths, answer key snapshotted at submit, BullMQ delayed job finalises abandoned attempts (idempotent with lazy finalisation).
+- Rank: `RANK() OVER (PARTITION BY test_id ORDER BY score DESC, time_taken_sec ASC)` over first attempts via `$queryRaw` (TypedSQL would need a DB connection during `prisma generate`; can switch later).
+- `SubscriptionService` (stub: free = open, paid = `SUBSCRIPTION_REQUIRED` / `LOGIN_REQUIRED`) + `SubscriptionGuard` on attempt start. Phase 6 only replaces `hasActiveSubscription`.
+
+**Demo content:** dev-only, run-once seeder `demo-content` (3 subjects, 12 original practice questions incl. one Hindi, a free and a premium test, 3 notes) for RPSC Programmer.
+
+**Tests:** API 132 unit (workflow, sanitiser, scoring, import parser, subscription stub, …) + 71 e2e (14 content: workflow & permissions, review notes, sanitising, exam scopes, test publish rules, import, PDF checks + signed URLs, test taking/resume/autosave/scoring, ranking & retakes, timeout finalisation, concurrent starts, paid locks, schedule, public pages). Web 19 unit + 5 Playwright (incl. taking the free mock test end to end). Admin 7 unit + 2 Playwright (incl. subject → question → publish → test → publish → visible to students → audited).
+
+**Verified in a browser:** took the free mock test as a student (answers persisted across reload, score 4.34 = 5 − 2 × 0.33, rank, solutions filter), premium note locked, free note rendering, Hindi exam page, admin question bank and test builder.
+
+**Notes / known gaps**
+
+- No combined "review queue" page yet — filter lists by status "In review".
+- Questions are text only (no images/formulas yet); notes have no image upload yet.
+- Notes in two languages are separate rows (no translation link).
+- The public header still shows Sign in/Create account to signed-in users (Phase 9 header).
+- PDF viewer uses the browser's built-in viewer (iframe); pdf.js could come later if needed.
+- Next.js `next dev` writes `AGENTS.md` into each app; they're committed so the tree stays clean.
 
 ## Phase 4: Admin access control and admin panel (done)
 

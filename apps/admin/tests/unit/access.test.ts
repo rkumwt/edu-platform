@@ -14,6 +14,8 @@ describe("admin navigation", () => {
       "Subjects & topics",
       "Question bank",
       "Tests",
+      "Notes",
+      "PDFs",
       "Security",
     ]);
   });
