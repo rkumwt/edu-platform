@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { UserAvatar } from "@/components/dashboard/user-avatar";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Link } from "@/i18n/navigation";
 import { localName } from "@/lib/content";
@@ -81,7 +82,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
                 <span
                   className={cn(
                     "w-10 shrink-0 text-center font-semibold tabular-nums",
-                    r.rank <= 3 && "text-amber-600",
+                    r.rank <= 3 && "text-amber-700",
                   )}
                 >
                   #{r.rank}
@@ -135,6 +136,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
           ) : null}
         </div>
       </main>
+      <SiteFooter />
     </>
   );
 }

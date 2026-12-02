@@ -22,6 +22,7 @@ import {
   SlidersHorizontal,
   AtSign,
   Trophy,
+  Globe,
 } from "lucide-react";
 
 export interface NavItem {
@@ -43,6 +44,12 @@ export const NAV: NavSection[] = [
   {
     title: "Content",
     items: [
+      {
+        href: "/content/exams",
+        label: "Exam pages",
+        icon: Globe,
+        requires: ["content.manage"],
+      },
       {
         href: "/content/subjects",
         label: "Subjects & topics",

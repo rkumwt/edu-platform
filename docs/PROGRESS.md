@@ -1,8 +1,35 @@
 # Progress
 
-## Next: Phase 9 (marketing site and SEO)
+## Next: Phase 10 (PWA, push notifications and QR login)
 
-About, exams list, exam pages with syllabus/pattern/free tests, contact form, legal pages (privacy, refund, terms), `sitemap.ts` (both locales), `robots.ts`, JSON-LD, canonical + hreflang, Lighthouse 90+.
+Serwist PWA (manifest, icons, offline page, install prompt), self-hosted Web Push with VAPID (`push_subscriptions`, preferences, admin send screen, reminder jobs), WhatsApp-Web-style QR login over Socket.IO.
+
+## Phase 9: Marketing site and SEO (done)
+
+**Done**
+
+- Exam page content (migration `add_exam_marketing_content`): `summary` / `summary_hi`, `pattern` (bilingual label/value rows) and `faqs` (bilingual Q&A) JSON columns on `exams`; validated on write, malformed rows dropped on read. Starter copy seeded once (`exam-content` seeder) with general facts only; the page tells visitors to check the official notification.
+- API: `/exams` and `/content/exams/:slug` include the new fields; `GET|PUT /admin/exams/:id/content` (`content.manage`, audited); `POST /public/contact` (validated, honeypot, 5/hour per IP) → email to `CONTACT_EMAIL` with reply-to = sender (HTML escaped, nothing stored). The mail templates' `esc` helper is now exported for reuse.
+- Web pages: richer home (exams, features, how it works, FAQ, CTA), `/about`, `/exams` (list), `/exams/[slug]` (summary, pattern, syllabus, free tests, notes, FAQ; now ISR 5 min and fetched without cookies), `/contact` (form + direct details), `/privacy`, `/terms`, `/refund-policy` (written to match how the app actually works: full refunds within `NEXT_PUBLIC_REFUND_DAYS`, no auto-renewal, points returned, account deletion = deactivation). Site footer with legal links on every public page; Exams link in the header.
+- SEO: `pageMetadata` now sets description, Open Graph (+ default generated OG image per locale) and Twitter card besides canonical + hreflang; `app/sitemap.ts` (all public pages × both locales with hreflang alternates, exams and leaderboards; no profiles), `app/robots.ts` (blocks everything unless `NEXT_PUBLIC_SITE_URL` is https; in production blocks private areas only), JSON-LD: EducationalOrganization + WebSite + FAQPage (home), Course + BreadcrumbList + FAQPage (exam), ItemList (exams), BreadcrumbList (about, contact, legal). App icon.
+- Admin: **Content → Exam pages** — edit summary, pattern rows and FAQs in both languages.
+- Business details for footer/contact/policies/structured data come from `NEXT_PUBLIC_*` env vars (`lib/site.ts`).
+- Performance: the Devanagari font is no longer preloaded (English pages don't need it); leaderboard top-3 colour and avatar initials meet contrast.
+
+**Lighthouse** (production build, mobile simulation, local): performance 94 on home/pricing/leaderboard/contact (en), 89–90 on exam pages and Hindi pages; accessibility 100; best practices 100; SEO 66 locally only because `robots.txt` blocks crawling off-production — every other SEO audit passes. Observed LCP locally ≈ 0.1 s; the simulated 3–3.7 s comes from ~460 KB total weight on slow 4G.
+
+**Tests:** types 35 (+ contact schema, JSON row parsing); web unit 23 (+ robots rules, page metadata); API e2e 98 (3 new: exam content public + permissions + validation + audit + malformed-row filtering; contact email with reply-to and escaping; validation, honeypot, rate limit). Web Playwright: home → exams → exam page (pattern, FAQ, JSON-LD) → legal pages via footer → Hindi notice → sitemap; contact form → Mailpit. Admin Playwright: add/remove an exam FAQ (half-filled row rejected).
+
+**Env:** API `CONTACT_EMAIL`; web `NEXT_PUBLIC_BUSINESS_NAME`, `NEXT_PUBLIC_LEGAL_NAME`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_SUPPORT_PHONE`, `NEXT_PUBLIC_BUSINESS_ADDRESS`, `NEXT_PUBLIC_REFUND_DAYS`.
+
+**Known issues / notes**
+
+- **Have the legal pages reviewed** before going live, and fill in the real legal name, address and phone (Razorpay checks these). Policies are English only; the Hindi pages say the English version is binding.
+- Blog (optional in the spec) not built.
+- Pages that list exams are built when the API is reachable; if it's down at build time they start empty and fill in on the next 5-minute revalidation.
+- The exam page shows premium items as "Premium" to everyone (it's cached without cookies); access is checked when opened.
+- Hindi and exam pages score 89–90 on simulated mobile performance; next lever is trimming client JS on public pages.
+- `.claude/launch.json` has a `prod-web` config (production API + web) used for Lighthouse.
 
 ## Phase 8: Public profiles and leaderboards (done)
 

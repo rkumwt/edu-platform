@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { examFaqSchema, examPatternRowSchema, parseRows } from "@repo/types";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { STORAGE_ADAPTER, type StorageAdapter } from "../../storage/storage.types.js";
 import { SubscriptionService } from "../../subscriptions/subscription.service.js";
@@ -23,6 +24,10 @@ export class ContentPublicService {
         slug: true,
         name: true,
         nameHi: true,
+        summary: true,
+        summaryHi: true,
+        pattern: true,
+        faqs: true,
         subjects: {
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           select: {
@@ -44,7 +49,12 @@ export class ContentPublicService {
       this.prisma.contentFile.count({ where: { examId: exam.id, ...live } }),
       this.prisma.test.count({ where: { examId: exam.id, ...live } }),
     ]);
-    return { ...exam, counts: { notes, files, tests } };
+    return {
+      ...exam,
+      pattern: parseRows(examPatternRowSchema, exam.pattern),
+      faqs: parseRows(examFaqSchema, exam.faqs),
+      counts: { notes, files, tests },
+    };
   }
 
   async notes(

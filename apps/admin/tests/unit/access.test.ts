@@ -11,6 +11,7 @@ describe("admin navigation", () => {
   it("Content Manager sees only content items (plus dashboard/account)", () => {
     expect(labels(SYSTEM_ROLES["Content Manager"].permissions)).toEqual([
       "Dashboard",
+      "Exam pages",
       "Subjects & topics",
       "Question bank",
       "Tests",

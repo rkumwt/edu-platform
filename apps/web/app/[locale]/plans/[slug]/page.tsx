@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { PlanCard } from "@/components/checkout/plan-card";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { serverApiUrl } from "@/lib/api/config";
 import { localName } from "@/lib/content";
@@ -41,6 +42,7 @@ export default async function PlanPage({ params }: Props) {
       <main className="mx-auto max-w-md px-4 py-12">
         <PlanCard plan={p} locale={locale} />
       </main>
+      <SiteFooter />
     </>
   );
 }
