@@ -5,6 +5,8 @@ import { AppConfigService } from "../config/app-config.service.js";
 /** Queue names live here so producers and processors can't drift apart. */
 export const QUEUES = {
   MAIL: "mail",
+  /** Finalises test attempts whose time ran out without a submit. */
+  ATTEMPTS: "attempts",
 } as const;
 
 @Global()
