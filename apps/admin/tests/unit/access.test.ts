@@ -27,6 +27,13 @@ describe("admin navigation", () => {
     expect(l).not.toContain("Subjects & topics");
   });
 
+  it("Finance sees commerce, not content or administration", () => {
+    const l = labels(SYSTEM_ROLES.Finance.permissions);
+    expect(l).toEqual(expect.arrayContaining(["Plans", "Orders", "Subscriptions", "Refunds"]));
+    expect(l).not.toContain("Question bank");
+    expect(l).not.toContain("Admins");
+  });
+
   it("Super Admin sees everything", () => {
     expect(labels(SYSTEM_ROLES["Super Admin"].permissions)).toEqual(
       expect.arrayContaining(["Admins", "Roles", "Users", "Activity log", "Question bank"]),
