@@ -6,12 +6,9 @@ import { type Seeder } from "../seeder.js";
  */
 export const demoPlansSeeder: Seeder = {
   name: "demo-plans",
+  demo: true,
   once: true,
   async run({ prisma, log }) {
-    if (process.env.NODE_ENV === "production") {
-      log("skipped in production");
-      return;
-    }
     const exam = await prisma.exam.findUnique({ where: { slug: "rpsc-programmer" } });
     if (!exam) throw new Error("Run the exams seeder first");
     await prisma.plan.createMany({

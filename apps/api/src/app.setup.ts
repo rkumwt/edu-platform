@@ -1,5 +1,6 @@
 import { type INestApplication, VersioningType } from "@nestjs/common";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
 import { type Express } from "express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppConfigService } from "./config/app-config.service.js";
@@ -16,7 +17,6 @@ export function configureApp(app: INestApplication): void {
   // req.ip comes from X-Forwarded-For only for trusted hops (see TRUST_PROXY).
   const trust = config.get("TRUST_PROXY");
   const express = app.getHttpAdapter().getInstance() as Express;
-  // Don't advertise the framework (full security headers come in Phase 11).
   express.disable("x-powered-by");
   express.set(
     "trust proxy",
@@ -27,6 +27,33 @@ export function configureApp(app: INestApplication): void {
         : /^\d+$/.test(trust)
           ? Number(trust)
           : trust,
+  );
+  // Security headers. The API returns JSON and files; only the web and admin
+  // apps may frame it (PDF viewer), and its images load on those same-site pages.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          "default-src": ["'self'"],
+          "base-uri": ["'none'"],
+          "object-src": ["'self'"],
+          "frame-ancestors": ["'self'", config.get("WEB_URL"), config.get("ADMIN_URL")],
+          // Swagger UI (dev only) needs inline styles/scripts.
+          ...(config.isProduction
+            ? {}
+            : {
+                "script-src": ["'self'", "'unsafe-inline'"],
+                "style-src": ["'self'", "'unsafe-inline'"],
+                "img-src": ["'self'", "data:"],
+              }),
+        },
+      },
+      frameguard: false, // replaced by frame-ancestors above
+      crossOriginResourcePolicy: { policy: "same-site" },
+      crossOriginEmbedderPolicy: false,
+      hsts: config.isProduction ? { maxAge: 31_536_000, includeSubDomains: true } : false,
+    }),
   );
   // Auth tokens arrive as httpOnly cookies.
   app.use(cookieParser());

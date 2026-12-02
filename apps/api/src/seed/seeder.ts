@@ -14,5 +14,7 @@ export interface SeedContext {
 export interface Seeder {
   name: string;
   once?: boolean;
+  /** Sample data for development: skipped in production unless SEED_DEMO=true. */
+  demo?: boolean;
   run(ctx: SeedContext): Promise<void>;
 }

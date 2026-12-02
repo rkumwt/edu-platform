@@ -11,7 +11,11 @@ export class AppConfigService {
   constructor(private readonly config: ConfigService<Env, true>) {}
 
   get<K extends keyof Env>(key: K): Env[K] {
-    return this.config.get(key, { infer: true });
+    const value = this.config.get(key, { infer: true });
+    // An optional key left blank is dropped by validateEnv, and Nest then falls
+    // back to the raw process.env value: "" when Docker passes `KEY=` lines.
+    // Blank means "not set", the same as in .env files.
+    return (value === "" ? undefined : value) as Env[K];
   }
 
   get isProduction(): boolean {
